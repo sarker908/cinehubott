@@ -16,7 +16,6 @@ const PLACEHOLDER_AC = 'https://placehold.co/185x278/141417/555?text=No+Photo';
 // Text-only labels; `id` matches TMDB's with_watch_providers provider ID.
 const WATCH_REGION = 'US';
 const STREAMING_PLATFORMS = [
-    { id: '',     label: 'All' },
     { id: '8',    label: 'Netflix' },
     { id: '337',  label: 'Disney+' },
     { id: '9',    label: 'Prime Video' },
@@ -158,12 +157,6 @@ const tvRating        = $('tv-rating');
 const tvLanguage      = $('tv-language');
 const tvAgeRating     = $('tv-age-rating');
 const tvPlatformFilters = null; // provider controls now live in the hamburger menu
-
-// Recommended For You (new — does not affect existing Similar Movies/TV)
-const recommendSection = $('recommended-section');
-const recommendRow     = $('recommend-row');
-const recommendLoading = $('recommend-loading');
-
 // Modals
 const episodeModal    = $('episode-modal');
 const episodeModalBody= $('episode-modal-body');
@@ -249,7 +242,6 @@ async function init() {
         fetchMovies(currentMovieEndpoint);
         fetchTVShows(currentTvEndpoint);
     }
-    loadRecommendations();
     setInterval(loadTrendingHeader, 12000);
 }
 
@@ -430,147 +422,6 @@ function attachAgeBadge(card, id, type) {
     });
 }
 
-// ── RECOMMENDED FOR YOU ────────────────────────────────
-// New, self-contained recommendation engine. Reads only from the
-// existing `watchlist` / `continueWatching` state (no data-structure
-// changes) and reuses `api()`, `createCard()`, `IMG`, genre maps, etc.
-// Does NOT touch fetchMovies/fetchTVShows or the "Similar" modal system.
-const RECO_CACHE_KEY = 'ch_recommendations'; // new key — only new storage needed
-const RECO_CACHE_TTL = 3 * 60 * 60 * 1000;   // 3h — avoids refetching on every reload
-
-async function loadRecommendations() {
-    try {
-        // Serve from cache when fresh to avoid unnecessary API calls
-        const cached = JSON.parse(localStorage.getItem(RECO_CACHE_KEY) || 'null');
-        if (cached && cached.at && (Date.now() - cached.at) < RECO_CACHE_TTL && cached.items?.length) {
-            renderRecommendations(cached.items);
-            return;
-        }
-        // Skeleton cards (in the row itself) replace the old spinner —
-        // section must be visible for the row to show while loading.
-        recommendSection.style.display = '';
-        renderSkeletonCards(recommendRow, 6);
-        const items = await computeRecommendations();
-        if (items.length) {
-            localStorage.setItem(RECO_CACHE_KEY, JSON.stringify({ at: Date.now(), items }));
-        }
-        renderRecommendations(items);
-    } catch (e) {
-        console.warn('Recommendations failed', e);
-        recommendSection.style.display = 'none';
-    }
-}
-
-async function computeRecommendations() {
-    const excludeKeys = new Set([
-        ...watchlist.map(w => `${w.type}_${w.id}`),
-        ...continueWatching.map(c => `${c.type}_${c.id}`),
-    ]);
-    const seenKeys = new Set();
-    const recs = []; // { item, type, label }
-
-    function addFrom(list, type, label, limit) {
-        let added = 0;
-        for (const it of (list || [])) {
-            if (added >= limit) break;
-            if (!it || !it.poster_path) continue;
-            const key = `${type}_${it.id}`;
-            if (seenKeys.has(key) || excludeKeys.has(key)) continue;
-            seenKeys.add(key);
-            recs.push({ item: it, type, label });
-            added++;
-        }
-    }
-
-    const hasHistory = continueWatching.length > 0 || watchlist.length > 0;
-
-    if (hasHistory) {
-        // 1) Genres from watch history (Continue Watching) — fetch details for the
-        //    most recent few items only, to keep API calls minimal.
-        const recentHistory = continueWatching.slice(0, 5);
-        const historyDetails = await Promise.all(
-            recentHistory.map(h => api(`${h.type}/${h.id}`).catch(() => null))
-        );
-        const historyGenreCount = {};
-        let sourceCollection = null;
-        historyDetails.forEach(d => {
-            if (!d) return;
-            (d.genres || []).forEach(g => { historyGenreCount[g.id] = (historyGenreCount[g.id] || 0) + 1; });
-            if (!sourceCollection && d.belongs_to_collection) sourceCollection = d.belongs_to_collection;
-        });
-        const topHistoryGenreId = Object.keys(historyGenreCount).sort((a, b) => historyGenreCount[b] - historyGenreCount[a])[0];
-
-        if (topHistoryGenreId) {
-            const genreName = movieGenreMap[topHistoryGenreId] || tvGenreMap[topHistoryGenreId] || 'similar';
-            const d = await api('discover/movie', { with_genres: topHistoryGenreId, sort_by: 'popularity.desc' }).catch(() => ({ results: [] }));
-            addFrom(d.results, 'movie', `Because you watched ${genreName} movies`, 6);
-        }
-
-        // 2) Genres from Watchlist (genre_ids are already present on watchlist items)
-        const watchlistGenreCount = {};
-        watchlist.forEach(w => (w.genre_ids || []).forEach(id => { watchlistGenreCount[id] = (watchlistGenreCount[id] || 0) + 1; }));
-        const topWatchlistGenreId = Object.keys(watchlistGenreCount).sort((a, b) => watchlistGenreCount[b] - watchlistGenreCount[a])[0];
-
-        if (topWatchlistGenreId) {
-            const d = await api('discover/movie', { with_genres: topWatchlistGenreId, sort_by: 'popularity.desc' }).catch(() => ({ results: [] }));
-            addFrom(d.results, 'movie', 'Based on your Watchlist', 6);
-        }
-
-        // 3) Same collection as a recently watched movie
-        if (sourceCollection) {
-            const d = await api(`collection/${sourceCollection.id}`).catch(() => null);
-            if (d) addFrom(d.parts, 'movie', 'From the Same Collection', 6);
-        }
-
-        const bestGenreId = topHistoryGenreId || topWatchlistGenreId;
-
-        // 4) Highly rated titles (TMDB rating above 7.5) matching the user's interests
-        if (bestGenreId) {
-            const d = await api('discover/movie', {
-                with_genres: bestGenreId, 'vote_average.gte': 7.5, 'vote_count.gte': 200, sort_by: 'vote_average.desc',
-            }).catch(() => ({ results: [] }));
-            addFrom(d.results, 'movie', 'Similar Genre', 6);
-        }
-
-        // 5) Popular titles matching the user's interests
-        if (bestGenreId) {
-            const d = await api('discover/movie', { with_genres: bestGenreId, sort_by: 'popularity.desc', page: 2 }).catch(() => ({ results: [] }));
-            addFrom(d.results, 'movie', 'Popular Right Now', 6);
-        }
-    } else {
-        // No watch history — fall back to Trending / Popular / Top Rated
-        const [trending, popular, topRated] = await Promise.all([
-            api('trending/movie/day').catch(() => ({ results: [] })),
-            api('movie/popular').catch(() => ({ results: [] })),
-            api('movie/top_rated').catch(() => ({ results: [] })),
-        ]);
-        addFrom(trending.results, 'movie', 'Popular Right Now', 6);
-        addFrom(popular.results, 'movie', 'Popular Right Now', 6);
-        addFrom(topRated.results, 'movie', 'Popular Right Now', 6);
-    }
-
-    return recs.slice(0, 20);
-}
-
-function renderRecommendations(recs) {
-    recommendRow.innerHTML = '';
-    if (!recs || !recs.length) { recommendSection.style.display = 'none'; return; }
-    recommendSection.style.display = '';
-    const frag = document.createDocumentFragment();
-    recs.forEach(r => {
-        // Reuse the existing card component completely — only add a small reason label
-        const card = createCard(r.item, r.type);
-        const badge = document.createElement('div');
-        badge.className = 'reco-label';
-        badge.textContent = r.label;
-        badge.title = r.label;
-        card.prepend(badge);
-        frag.appendChild(card);
-    });
-    recommendRow.appendChild(frag);
-    updateWatchlistBtns();
-}
-
 function populateYears() {
     const y = new Date().getFullYear();
     [movieYear, tvYear].forEach(sel => {
@@ -584,71 +435,7 @@ function populateYears() {
 
 // ── EVENT LISTENERS ───────────────────────────────────
 function setupListeners() {
-    // Recommended For You row: let mouse-wheel scroll move the row
-    // horizontally (like other streaming sites) instead of just scrolling
-    // the page vertically while the cursor happens to be over it. Only
-    // takes over the wheel event when the row actually has horizontal
-    // room to scroll, so normal page scrolling still works at its edges.
-(function setupRecommendRowDrag() {
-    const row = recommendRow;
-    if (!row) return;
 
-    const DRAG_THRESHOLD = 6; // px of horizontal movement before we treat this as an intentional drag, not a tap/click
-    let pointerId = null;
-    let isDragging = false;   // threshold exceeded — actively driving scrollLeft
-    let startX = 0;
-    let startScrollLeft = 0;
-
-    row.addEventListener('pointerdown', (e) => {
-        if (e.pointerType === 'mouse' && e.button !== 0) return; // left-click / primary touch or pen only
-        pointerId = e.pointerId;
-        isDragging = false;
-        startX = e.clientX;
-        startScrollLeft = row.scrollLeft;
-    });
-
-    row.addEventListener('pointermove', (e) => {
-        if (pointerId === null || e.pointerId !== pointerId) return;
-        const dx = e.clientX - startX;
-
-        if (!isDragging) {
-            // Below threshold: could still become a tap, or (on touch) a vertical
-            // page-scroll gesture the browser is handling natively — do nothing yet.
-            if (Math.abs(dx) < DRAG_THRESHOLD) return;
-            isDragging = true;
-            row.classList.add('dragging');
-            try { row.setPointerCapture(pointerId); } catch (_) {}
-        }
-
-        // Reaching here means the browser handed us this gesture (for touch,
-        // it never natively pans this element horizontally — see touch-action
-        // in CSS — so this is the only thing moving scrollLeft).
-        row.scrollLeft = startScrollLeft - dx;
-        e.preventDefault();
-    }, { passive: false });
-
-    function endDrag(e) {
-        if (pointerId !== null) {
-            try { row.releasePointerCapture(pointerId); } catch (_) {}
-        }
-        if (isDragging) {
-            // Swallow the click that fires right after this pointer sequence,
-            // so dragging a card doesn't also open its details.
-            const suppressClick = (ev) => { ev.stopPropagation(); ev.preventDefault(); };
-            row.addEventListener('click', suppressClick, { capture: true, once: true });
-            setTimeout(() => row.removeEventListener('click', suppressClick, { capture: true }), 0);
-        }
-        pointerId = null;
-        isDragging = false;
-        row.classList.remove('dragging');
-    }
-
-    row.addEventListener('pointerup', endDrag);
-    row.addEventListener('pointercancel', endDrag);
-    row.addEventListener('pointerleave', (e) => {
-        if (e.pointerType === 'mouse') endDrag(e); // touch/pen already end via pointerup/cancel
-    });
-})();
     // Section nav
     $$('.nav-btn[data-section]').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -1258,7 +1045,7 @@ function renderPlatformFilters() {
     STREAMING_PLATFORMS.forEach(p => {
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = 'platform-btn' + (p.id === '' ? ' active' : '');
+        btn.className = 'platform-btn';
         btn.textContent = p.label;
         btn.dataset.platform = p.id;
         btn.addEventListener('click', () => selectStreamingPlatform(p.id));
