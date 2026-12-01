@@ -1445,10 +1445,9 @@ function closePlaybackLayerVisualOnly() {
     document.body.classList.remove('cinehub-playing');
 }
 function parkTitleStreamingOptions() {
-    const direct = $('direct-sources-section');
-    if (direct) direct.hidden = true;
     const parking = $('source-options-parking');
     const direct = $('direct-sources-section');
+    if (direct) direct.hidden = true;
     const embedded = $('embedded-sources-section');
     if (parking) {
         if (direct) { parking.appendChild(direct); direct.hidden = true; }
