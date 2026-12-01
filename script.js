@@ -14,8 +14,18 @@ const PLACEHOLDER_AC = 'https://placehold.co/185x278/141417/555?text=No+Photo';
 // ── STREAMING PLATFORM FILTER — new ──────────────────
 // TMDB Watch Providers (watch/providers API — provider IDs are stable/global).
 // Text-only labels; `id` matches TMDB's with_watch_providers provider ID.
-const WATCH_REGION = 'BD';
-let STREAMING_PLATFORMS = [{ id: '', label: 'All' }];
+const WATCH_REGION = 'US';
+const STREAMING_PLATFORMS = [
+    { id: '',     label: 'All' },
+    { id: '8',    label: 'Netflix' },
+    { id: '337',  label: 'Disney+' },
+    { id: '9',    label: 'Prime Video' },
+    { id: '1899', label: 'Max' },
+    { id: '350',  label: 'Apple TV+' },
+    { id: '15',   label: 'Hulu' },
+    { id: '386',  label: 'Peacock' },
+    { id: '283',  label: 'Crunchyroll' },
+];
 const PLATFORM_STORAGE_KEY = 'ch_platform'; // remembers the last selected platform id
 
 // ── AGE RATING FILTER/BADGE — new ────────────────────
@@ -23,7 +33,7 @@ const PLATFORM_STORAGE_KEY = 'ch_platform'; // remembers the last selected platf
 // Guidelines) to the 4 categories this feature supports. Only actual TMDB
 // certification values are ever mapped here — nothing is inferred from
 // score, popularity, genre, year, or keywords.
-const CERT_REGION = 'US'; // US certification labels are used for the age-rating filter
+const CERT_REGION = 'US'; // matches WATCH_REGION used elsewhere in this file
 const CERT_MAP = {
     'G': 'G/U',    'TV-Y': 'G/U',  'TV-Y7': 'G/U', 'TV-G': 'G/U',
     'PG': 'PG',    'TV-PG': 'PG',
@@ -211,17 +221,18 @@ async function init() {
     $('current-year').textContent = new Date().getFullYear();
     populateYears();
     setupListeners();
-
-    // Start the main catalog immediately. Optional UI data (genres, hero,
-    // provider filters) must never prevent movies and shows from loading.
-    loadTrendingHeader().catch(error => console.warn('Trending header failed:', error));
-    fetchGenres('movie', movieGenre).catch(error => console.warn('Movie genres unavailable:', error));
-    fetchGenres('tv', tvGenre).catch(error => console.warn('TV genres unavailable:', error));
-
+    await Promise.all([
+        loadTrendingHeader(),
+        fetchGenres('movie', movieGenre),
+        fetchGenres('tv', tvGenre),
+    ]);
+    renderPlatformFilters();
     const savedPlatform = localStorage.getItem(PLATFORM_STORAGE_KEY) || '';
     if (savedPlatform) {
+        // Restore the user's last selected streaming platform (no extra/duplicate fetch)
         movieFilters.platform = savedPlatform;
-        tvFilters.platform = savedPlatform;
+        tvFilters.platform    = savedPlatform;
+        updatePlatformButtonsUI(savedPlatform);
         showLoading(movieLoading, movieGrid);
         showLoading(tvLoading, tvGrid);
         fetchMoviesDiscover();
@@ -230,13 +241,8 @@ async function init() {
         fetchMovies(currentMovieEndpoint);
         fetchTVShows(currentTvEndpoint);
     }
-
-    // Provider filters are secondary. Render the All option immediately,
-    // then replace it if TMDB returns Bangladesh provider data.
-    renderPlatformFilters();
-    loadPlatformProviders().then(() => renderPlatformFilters());
     loadRecommendations();
-    setInterval(loadTrendingHeader, 12 * 60 * 1000);
+    setInterval(loadTrendingHeader, 12000);
 }
 
 // ── TRENDING HEADER ───────────────────────────────────
@@ -309,8 +315,7 @@ async function fetchImdbTop250(more = false) {
         });
         movieTotalPages = d.total_pages;
         renderMovies(d.results, !more);
-        return true;
-    } catch { notify('Failed to load IMDb Top 250', 'error'); return false; }
+    } catch { notify('Failed to load IMDb Top 250', 'error'); }
     finally { hideLoading(movieLoading, movieGrid); }
 }
 
@@ -351,8 +356,7 @@ async function fetchSuperheroMovies(more = false) {
 
         movieTotalPages = Math.max(marvelRes.total_pages, dcRes.total_pages);
         renderMovies(merged, !more);
-        return true;
-    } catch { notify('Failed to load superhero movies', 'error'); return false; }
+    } catch { notify('Failed to load superhero movies', 'error'); }
     finally { hideLoading(movieLoading, movieGrid); }
 }
 
@@ -362,28 +366,16 @@ async function api(endpoint, params = {}) {
     url.searchParams.set('api_key', API_KEY);
     url.searchParams.set('language', 'en-US');
     Object.entries(params).forEach(([k, v]) => { if (v !== null && v !== undefined && v !== '') url.searchParams.set(k, v); });
-
-    // Prevent a stalled TMDB request from leaving loading controls stuck forever.
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 15000);
-    try {
-        const response = await fetch(url, { signal: controller.signal });
-        if (!response.ok) throw new Error(`TMDB ${response.status}`);
-        return await response.json();
-    } catch (error) {
-        if (error.name === 'AbortError') throw new Error(`TMDB request timed out: ${endpoint}`);
-        throw error;
-    } finally {
-        clearTimeout(timeoutId);
-    }
+    const r = await fetch(url);
+    if (!r.ok) throw new Error(`TMDB ${r.status}`);
+    return r.json();
 }
 
 // ── GENRES ───────────────────────────────────────────
 async function fetchGenres(type, select) {
-    if (!select) return;
     const d = await api(`genre/${type}/list`);
     const map = type === 'movie' ? movieGenreMap : tvGenreMap;
-    (d.genres || []).forEach(g => {
+    d.genres.forEach(g => {
         map[g.id] = g.name;
         const o = document.createElement('option');
         o.value = g.id; o.textContent = g.name;
@@ -709,11 +701,6 @@ function setupListeners() {
     $('tv-random').addEventListener('click', getRandom.bind(null, 'tv'));
 
     // Load more
-    // Start loading on pointer release as a fallback for browsers/environments
-    // where the synthesized click is swallowed. loadMoreMovies/loadMoreTV set
-    // the button disabled immediately, so the following click cannot double-load.
-    // Native click works for mouse, keyboard, and touch. Avoid a second
-    // pointerup handler racing the browser's synthesized click on mobile.
     movieLoadMore.addEventListener('click', loadMoreMovies);
     tvLoadMore.addEventListener('click', loadMoreTV);
 
@@ -784,15 +771,11 @@ function setupListeners() {
         const name = $('addon-manager-name').value.trim();
         const url = $('addon-manager-url').value.trim();
         if (!url) { notify('Manifest URL required', 'warning'); return; }
-        try {
-            window.CineHubDirectStreaming.AddonManager.add({ name: name || url, manifestUrl: url });
-            $('addon-manager-name').value = '';
-            $('addon-manager-url').value = '';
-            renderAddonManager();
-            notify('Addon added. Use Test to verify its manifest.', 'success');
-        } catch (error) {
-            notify(error.message || 'Invalid addon URL', 'error');
-        }
+        window.CineHubDirectStreaming.AddonManager.add({ name: name || url, manifestUrl: url });
+        $('addon-manager-name').value = '';
+        $('addon-manager-url').value = '';
+        renderAddonManager();
+        notify('Addon added', 'success');
     });
 
     refreshDevUI();
@@ -914,8 +897,7 @@ function hideBackBtn(section) {
     if (btn) btn.remove();
 }
 
-async function fetchSuggestions(q, type, section) {
-    const suggEl = section === 'movie' ? movieSuggEl : tvSuggEl;
+async function fetchSuggestions(q, type, section) {    const suggEl = section === 'movie' ? movieSuggEl : tvSuggEl;
     try {
         let endpoint = type === 'actor' ? 'search/person' : type === 'movie' ? 'search/movie' : 'search/tv';
         const d = await api(endpoint, { query: q });
@@ -999,8 +981,7 @@ async function fetchMovies(endpoint, more = false) {
         }
         movieTotalPages = d.total_pages;
         renderMovies(d.results, !more);
-        return true;
-    } catch { notify('Failed to load movies', 'error'); return false; }
+    } catch { notify('Failed to load movies', 'error'); }
     finally { hideLoading(movieLoading, movieGrid); }
 }
 
@@ -1010,13 +991,13 @@ async function fetchMovieSearch(q, more = false) {
         if (!d.results.length) notify('No results found', 'info');
         movieTotalPages = d.total_pages;
         renderMovies(d.results, !more);
-        return true;
-    } catch { notify('Search failed', 'error'); return false; }
+    } catch { notify('Search failed', 'error'); }
     finally { hideLoading(movieLoading, movieGrid); }
 }
 
 async function fetchMoviesDiscover(more = false) {
-    // Sorting by release date needs a minimum vote-count floor, otherwise    // TMDB surfaces obscure/undated entries ahead of real releases —
+    // Sorting by release date needs a minimum vote-count floor, otherwise
+    // TMDB surfaces obscure/undated entries ahead of real releases —
     // same guard used elsewhere in the app (fetchMovies' Popular tab, fetchTVSorted).
     let params = { page: moviePage, sort_by: 'primary_release_date.desc', 'vote_count.gte': 20 };
     if (movieFilters.genre)    params.with_genres = movieFilters.genre;
@@ -1034,8 +1015,7 @@ async function fetchMoviesDiscover(more = false) {
         if (!d.results.length) notify('No movies match filters', 'info');
         movieTotalPages = d.total_pages;
         renderMovies(d.results, !more);
-        return true;
-    } catch { notify('Failed to apply filters', 'error'); return false; }
+    } catch { notify('Failed to apply filters', 'error'); }
     finally { hideLoading(movieLoading, movieGrid); }
 }
 
@@ -1101,8 +1081,7 @@ async function fetchTVSorted(endpoint = 'tv/airing_today', more = false) {
 
         tvTotalPages = Math.max(premiumRes.total_pages, broadRes.total_pages);
         renderTV(merged, !more);
-        return true;
-    } catch { notify('Failed to load TV shows', 'error'); return false; }
+    } catch { notify('Failed to load TV shows', 'error'); }
     finally { hideLoading(tvLoading, tvGrid); }
 }
 
@@ -1112,8 +1091,7 @@ async function fetchTVSearch(q, more = false) {
         if (!d.results.length) notify('No results found', 'info');
         tvTotalPages = d.total_pages;
         renderTV(d.results, !more);
-        return true;
-    } catch { notify('Search failed', 'error'); return false; }
+    } catch { notify('Search failed', 'error'); }
     finally { hideLoading(tvLoading, tvGrid); }
 }
 
@@ -1139,39 +1117,8 @@ async function fetchTVDiscover(more = false) {
         if (!results.length) notify('No shows match filters', 'info');
         tvTotalPages = d.total_pages;
         renderTV(results, !more);
-        return true;
-    } catch { notify('Failed to apply filters', 'error'); return false; }
+    } catch { notify('Failed to apply filters', 'error'); }
     finally { hideLoading(tvLoading, tvGrid); }
-}
-
-// Fetch the actual provider catalogue for Bangladesh. TMDB provider IDs are
-// global, but which services are available differs by region.
-async function loadPlatformProviders() {
-    try {
-        const [movies, shows] = await Promise.all([
-            api('watch/providers/movie', { watch_region: WATCH_REGION }),
-            api('watch/providers/tv', { watch_region: WATCH_REGION })
-        ]);
-        const merged = new Map();
-        [...(movies.results || []), ...(shows.results || [])].forEach(provider => {
-            if (!merged.has(String(provider.provider_id))) {
-                merged.set(String(provider.provider_id), {
-                    id: String(provider.provider_id),
-                    label: provider.provider_name,
-                    priority: Number(provider.display_priority) || 999
-                });
-            }
-        });
-        STREAMING_PLATFORMS = [
-            { id: '', label: 'All' },
-            ...[...merged.values()]
-                .sort((a, b) => a.priority - b.priority || a.label.localeCompare(b.label))
-                .slice(0, 14)
-        ];
-    } catch (error) {
-        console.warn('Could not load Bangladesh streaming providers from TMDB:', error);
-        STREAMING_PLATFORMS = [{ id: '', label: 'All' }];
-    }
 }
 
 // ── STREAMING PLATFORM FILTER ────────────────────────
@@ -1292,85 +1239,29 @@ async function getRandom(type) {
 
 // ── LOAD MORE ─────────────────────────────────────────
 async function loadMoreMovies() {
-    if (movieLoadMore.disabled) return;
-    if (moviePage >= movieTotalPages) {
-        movieLoadMore.style.display = 'none';
-        return;
-    }
-
-    const previousPage = moviePage;
-    const previousCount = movieResults.length;
-    moviePage = Math.min(moviePage + 1, movieTotalPages);
-    movieLoadMore.disabled = true;
+    if (moviePage >= movieTotalPages) return;
+    moviePage++;
     movieLoadMore.innerHTML = '<span>Loading…</span>';
-
-    try {
-        const hasActiveFilters = !!(
-            movieFilters.genre || movieFilters.year || movieFilters.language ||
-            Number(movieFilters.rating) > 0 || movieFilters.ageRating || movieFilters.platform
-        );
-        let loaded = true;
-        if (movieQuery) loaded = await fetchMovieSearch(movieQuery, true);
-        else if (hasActiveFilters) loaded = await fetchMoviesDiscover(true);
-        else if (currentMovieEndpoint === 'imdb_top_250') loaded = await fetchImdbTop250(true);
-        else if (currentMovieEndpoint === 'superhero_movies') loaded = await fetchSuperheroMovies(true);
-        else loaded = await fetchMovies(currentMovieEndpoint, true);
-
-        if (loaded === false) {
-            moviePage = previousPage;
-            notify('Could not load more movies. Please try again.', 'error');
-        } else if (movieResults.length === previousCount && moviePage > previousPage) {
-            notify('No additional movies were returned. Try again in a moment.', 'warning');
-        }
-    } catch (error) {
-        moviePage = previousPage;
-        console.error('Load more movies failed:', error);
-        notify('Could not load more movies. Check your connection and try again.', 'error');
-    } finally {
-        movieLoadMore.innerHTML = '<span>Load More</span><i class="fas fa-chevron-down"></i>';
-        movieLoadMore.disabled = false;
-        movieLoadMore.style.display = moviePage < movieTotalPages ? 'block' : 'none';
-    }
+    movieLoadMore.disabled = true;
+    if      (movieQuery)                                    await fetchMovieSearch(movieQuery, true);
+    else if (Object.keys(movieFilters).length)              await fetchMoviesDiscover(true);
+    else if (currentMovieEndpoint === 'imdb_top_250')       await fetchImdbTop250(true);
+    else if (currentMovieEndpoint === 'superhero_movies')   await fetchSuperheroMovies(true);
+    else                                                    await fetchMovies(currentMovieEndpoint, true);
+    movieLoadMore.innerHTML = '<span>Load More</span><i class="fas fa-chevron-down"></i>';
+    movieLoadMore.disabled = false;
 }
 
 async function loadMoreTV() {
-    if (tvLoadMore.disabled) return;
-    if (tvPage >= tvTotalPages) {
-        tvLoadMore.style.display = 'none';
-        return;
-    }
-
-    const previousPage = tvPage;
-    const previousCount = tvResults.length;
-    tvPage = Math.min(tvPage + 1, tvTotalPages);
-    tvLoadMore.disabled = true;
+    if (tvPage >= tvTotalPages) return;
+    tvPage++;
     tvLoadMore.innerHTML = '<span>Loading…</span>';
-
-    try {
-        const hasActiveFilters = !!(
-            tvFilters.genre || tvFilters.year || tvFilters.language ||
-            Number(tvFilters.rating) > 0 || tvFilters.ageRating || tvFilters.platform
-        );
-        let loaded = true;
-        if (tvQuery) loaded = await fetchTVSearch(tvQuery, true);
-        else if (hasActiveFilters) loaded = await fetchTVDiscover(true);
-        else loaded = await fetchTVSorted(currentTvEndpoint, true);
-
-        if (loaded === false) {
-            tvPage = previousPage;
-            notify('Could not load more shows. Please try again.', 'error');
-        } else if (tvResults.length === previousCount && tvPage > previousPage) {
-            notify('No additional shows were returned. Try again in a moment.', 'warning');
-        }
-    } catch (error) {
-        tvPage = previousPage;
-        console.error('Load more TV shows failed:', error);
-        notify('Could not load more shows. Check your connection and try again.', 'error');
-    } finally {
-        tvLoadMore.innerHTML = '<span>Load More</span><i class="fas fa-chevron-down"></i>';
-        tvLoadMore.disabled = false;
-        tvLoadMore.style.display = tvPage < tvTotalPages ? 'block' : 'none';
-    }
+    tvLoadMore.disabled = true;
+    if (tvQuery)                            await fetchTVSearch(tvQuery, true);
+    else if (Object.keys(tvFilters).length) await fetchTVDiscover(true);
+    else                                    await fetchTVSorted(currentTvEndpoint, true);
+    tvLoadMore.innerHTML = '<span>Load More</span><i class="fas fa-chevron-down"></i>';
+    tvLoadMore.disabled = false;
 }
 
 // ── RENDER CARDS ─────────────────────────────────────
@@ -1905,7 +1796,6 @@ function playSource(source, tmdbId) {
     if (directPlayer) { directPlayer.destroy(); directPlayer = null; }
     directPlayerWrap.style.display = 'none';
     if (diagnosticsPanel) diagnosticsPanel.style.display = 'none';
-
     playerWrap.style.display = 'block';
     // Don't set the iframe src yet — show a facade first. This stops
     // third-party ad/popup scripts from firing on load or on incidental
@@ -2105,7 +1995,8 @@ async function searchDirectPlayerSubtitles(langLabel) {
     if (!cues.length) return null;
     const vtt = cuesToVTT(cues);
     const blob = new Blob([vtt], { type: 'text/vtt' });
-    return URL.createObjectURL(blob);}
+    return URL.createObjectURL(blob);
+}
 
 function cuesToVTT(cues) {
     let out = 'WEBVTT\n\n';
