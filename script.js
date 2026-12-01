@@ -614,6 +614,23 @@ function setupListeners() {
                 parkTitleStreamingOptions();
                 streamingInfo.innerHTML = buildTVDetails(currentItem, seasonData.episodes || [], seasonNumber);
                 mountTitleStreamingOptions();
+                loadWatchProviders('tv', showId, activeDetailRequest);
+                const firstEpisode = seasonData.episodes?.[0];
+                if (firstEpisode && currentItem.imdb_id) {
+                    currentItem.episode = firstEpisode.episode_number;
+                    currentItem.runtimeMin = firstEpisode.runtime || currentItem.runtimeMin;
+                    renderSources(currentItem.imdb_id, 'tv', seasonNumber, firstEpisode.episode_number, currentItem.lastSource);
+                    renderDirectSources({
+                        imdbId: currentItem.imdb_id,
+                        tmdbId: currentItem.id,
+                        type: 'tv',
+                        season: seasonNumber,
+                        episode: firstEpisode.episode_number
+                    }, 0);
+                } else {
+                    sourcesGrid.innerHTML = '<div class="sources-empty-msg">No episodes are available in this season.</div>';
+                    directSourcesGrid.innerHTML = '<div class="sources-empty-msg">No direct streams are available for this season.</div>';
+                }
             } catch(err) {
                 console.error(err); notify('Could not load this season', 'error');
             }
@@ -1792,7 +1809,6 @@ function buildMovieDetails(movie) {
                 <p class="movie-detail-overview">${escHtml(movie.overview || 'No overview is available for this movie.')}</p>
                 <section class="watch-provider-section"><div class="watch-provider-heading"><h3>Where to Watch</h3><span>Streaming services</span></div><div class="watch-provider-content" data-watch-provider-content><p class="watch-provider-empty">Checking streaming availability…</p></div></section>
           <div class="title-streaming-options" data-title-streaming-options></div>
-                <div class="title-streaming-options" data-title-streaming-options></div>
             </div>
         </section>
 
@@ -1883,6 +1899,7 @@ function buildTVDetails(show, episodes = [], activeSeason = 1) {
           <div class="movie-detail-meta tv-detail-meta"><span>${escHtml(yearLabel)}</span>${cert ? `<span class="movie-certification">${escHtml(cert)}</span>` : ''}${score ? `<span class="movie-rating"><i class="fas fa-star"></i> ${score.toFixed(1)} <small>/ 10</small></span>` : ''}${votes ? `<span>${votes.toLocaleString()} votes</span>` : ''}<span>${escHtml(show.status || 'Status unavailable')}</span></div>
           <p class="movie-detail-overview tv-detail-overview">${escHtml(show.overview || 'No overview is available for this series.')}</p><button class="tv-overview-more" type="button" data-tv-overview-more>Show More</button>
           <section class="watch-provider-section"><div class="watch-provider-heading"><h3>Where to Watch</h3><span>Streaming services</span></div><div class="watch-provider-content" data-watch-provider-content><p class="watch-provider-empty">Checking streaming availability…</p></div></section>
+          <div class="title-streaming-options" data-title-streaming-options></div>
         </div>
       </section>
       <div class="movie-detail-body tv-detail-body">
