@@ -2835,3 +2835,204 @@ html { overflow-x: hidden; }
   .chp-video { max-height: 46vh; }
   .chp-volume { display: none; }
 }
+
+
+/* ═══════════════════════════════════════════════════════════
+   PHASE 1 — CINEHUB CINEMATIC DESIGN TOKENS & TOP NAVIGATION
+   Visual direction: cinematic / editorial / deep noir
+   Accent: restrained cinema red
+   Existing selectors and application hooks are preserved.
+═══════════════════════════════════════════════════════════ */
+
+/* Refined design tokens. Existing component selectors continue
+   consuming the same variable names, so this is a visual-only change. */
+:root {
+  --bg: #07070a;
+  --surface: #101015;
+  --surface2: #17171f;
+  --surface3: #20202a;
+  --border: rgba(255,255,255,0.075);
+  --border-soft: rgba(255,255,255,0.045);
+
+  --accent: #c8102e;
+  --accent-glow: rgba(200,16,46,0.28);
+  --accent2: #ed2948;
+  --gold: #d7b46a;
+  --gold-soft: rgba(215,180,106,0.14);
+
+  --text: #ededf1;
+  --text-dim: #92929f;
+  --text-muted: #5c5c69;
+  --text-bright: #fff;
+
+  --radius: 14px;
+  --radius-sm: 9px;
+  --radius-xs: 6px;
+  --nav-h: 72px;
+  --trans: 0.22s cubic-bezier(0.2,0.7,0.2,1);
+  --trans-slow: 0.38s cubic-bezier(0.2,0.7,0.2,1);
+}
+
+/* Desktop top navigation */
+.main-nav {
+  height: var(--nav-h);
+  background: linear-gradient(
+    180deg,
+    rgba(7,7,10,0.94) 0%,
+    rgba(7,7,10,0.78) 100%
+  );
+  border-bottom: 1px solid rgba(255,255,255,0.055);
+  backdrop-filter: blur(18px) saturate(1.25);
+  -webkit-backdrop-filter: blur(18px) saturate(1.25);
+}
+
+.main-nav.scrolled {
+  background: rgba(7,7,10,0.97);
+  border-bottom-color: rgba(255,255,255,0.085);
+  box-shadow: 0 12px 36px rgba(0,0,0,0.34);
+}
+
+.nav-inner {
+  max-width: 1500px;
+  padding-inline: clamp(20px, 4vw, 56px);
+  gap: clamp(24px, 4vw, 64px);
+}
+
+.logo {
+  font-size: 30px;
+  letter-spacing: 5.5px;
+  flex: 0 0 auto;
+}
+
+.logo-hub {
+  color: var(--accent2);
+  text-shadow: 0 0 24px rgba(200,16,46,0.24);
+}
+
+.nav-links {
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+}
+
+.nav-btn {
+  min-height: 42px;
+  padding: 9px 15px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: #a2a2ad;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.12px;
+  white-space: nowrap;
+}
+
+.nav-btn i {
+  color: #777783;
+  font-size: 12px;
+}
+
+.nav-btn:hover {
+  color: #fff;
+  background: rgba(255,255,255,0.055);
+  border-color: rgba(255,255,255,0.055);
+}
+
+.nav-btn.active {
+  color: #fff;
+  background: rgba(200,16,46,0.13);
+  border-color: rgba(200,16,46,0.22);
+}
+
+.nav-btn.active i {
+  color: var(--accent2);
+}
+
+.nav-badge {
+  min-width: 19px;
+  height: 19px;
+  border: 1px solid rgba(255,255,255,0.14);
+  background: var(--accent);
+  box-shadow: 0 3px 12px rgba(200,16,46,0.22);
+}
+
+.nav-btn:focus-visible,
+.mobile-menu-btn:focus-visible {
+  outline: 2px solid var(--accent2);
+  outline-offset: 3px;
+}
+
+.mobile-menu-btn {
+  width: 42px;
+  height: 42px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(255,255,255,0.09);
+  border-radius: 9px;
+  background: rgba(255,255,255,0.035);
+}
+
+.mobile-menu-btn span {
+  width: 20px;
+  background: #e9e9ee;
+}
+
+/* Mobile drawer keeps the same buttons and IDs used by script.js. */
+.mobile-drawer {
+  top: var(--nav-h);
+  padding: 14px 18px 18px;
+  gap: 7px;
+  background: rgba(9,9,13,0.985);
+  border-bottom: 1px solid rgba(255,255,255,0.09);
+  box-shadow: 0 18px 36px rgba(0,0,0,0.36);
+}
+
+.mobile-drawer .nav-btn {
+  min-height: 48px;
+  justify-content: flex-start;
+  padding: 12px 15px;
+  border-radius: 9px;
+  font-size: 14px;
+}
+
+@media (max-width: 1024px) and (min-width: 769px) {
+  .nav-inner {
+    padding-inline: 22px;
+    gap: 18px;
+  }
+
+  .nav-btn {
+    padding-inline: 11px;
+    font-size: 12.5px;
+  }
+}
+
+@media (max-width: 768px) {
+  :root { --nav-h: 62px; }
+
+  .main-nav {
+    background: rgba(7,7,10,0.94);
+    border-bottom-color: rgba(255,255,255,0.075);
+  }
+
+  .nav-inner {
+    padding-inline: 18px;
+    gap: 12px;
+  }
+
+  .logo { font-size: 27px; }
+
+  .mobile-menu-btn {
+    display: flex;
+    margin-left: auto;
+  }
+
+  .mobile-drawer {
+    display: flex;
+  }
+}
+
+@media (max-width: 380px) {
+  .nav-inner { padding-inline: 14px; }
+  .logo { font-size: 25px; letter-spacing: 4.5px; }
+}
