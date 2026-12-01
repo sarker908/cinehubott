@@ -493,18 +493,6 @@
         });
         observer.observe(headerEl, { attributes: true, attributeFilter: ['style'] });
 
-        // Mobile menu toggle
-        document.getElementById('mobile-menu-btn').addEventListener('click', function() {
-            document.getElementById('mobile-drawer').classList.toggle('open');
-            this.classList.toggle('open');
-        });
-        document.querySelectorAll('#mobile-drawer .nav-btn').forEach(btn => {
-            btn.addEventListener('click', () => {
-                document.getElementById('mobile-drawer').classList.remove('open');
-                document.getElementById('mobile-menu-btn').classList.remove('open');
-            });
-        });
-
         // Ambient particles
         (function() {
             const container = document.getElementById('bg-particles');
