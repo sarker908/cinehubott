@@ -4573,3 +4573,64 @@ html { overflow-x: hidden; }
  .playback-layer .player-iframe-wrap iframe,.playback-layer .player-facade { height:52vh; min-height:230px; }
  .title-streaming-options { padding:13px; margin-top:16px; }
 }
+
+
+/* MINIMAL POSTER HOVER
+   Keep the poster grid calm: no expanded information panel or action buttons.
+   The poster remains the click target; the hint itself is non-interactive. */
+@media (hover: hover) and (pointer: fine) and (min-width: 601px) {
+  .content-grid > .content-card:not(.skeleton-card) {
+    isolation: isolate;
+    transition: border-color .28s ease, box-shadow .28s ease;
+  }
+
+  .content-grid > .content-card:not(.skeleton-card) > .card-info,
+  .content-grid > .content-card:not(.skeleton-card) > .card-actions,
+  .content-grid > .content-card:not(.skeleton-card) > .watchlist-btn {
+    opacity: 0 !important;
+    visibility: hidden !important;
+    transform: none !important;
+    pointer-events: none !important;
+    transition: opacity .2s ease, visibility .2s ease !important;
+  }
+
+  .content-grid > .content-card:not(.skeleton-card)::after {
+    content: '▶  CLICK TO PLAY';
+    position: absolute;
+    z-index: 5;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, calc(-50% + 7px));
+    padding: 10px 15px;
+    border: 1px solid rgba(255,255,255,.32);
+    border-radius: 999px;
+    background: rgba(12,13,17,.22);
+    color: rgba(255,255,255,.96);
+    font: 600 10px/1 'DM Sans', sans-serif;
+    letter-spacing: 1.35px;
+    white-space: nowrap;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    transition: opacity .24s ease, transform .32s cubic-bezier(.2,.8,.2,1), visibility .24s ease;
+  }
+
+  .content-grid > .content-card:not(.skeleton-card):hover {
+    transform: none !important;
+    border-color: rgba(255,255,255,.34);
+    box-shadow: 0 10px 28px rgba(0,0,0,.3);
+  }
+
+  .content-grid > .content-card:not(.skeleton-card):hover > .poster {
+    transform: scale(1.025) !important;
+    filter: brightness(.72) saturate(1.04) !important;
+  }
+
+  .content-grid > .content-card:not(.skeleton-card):hover::after {
+    opacity: 1;
+    visibility: visible;
+    transform: translate(-50%, -50%);
+  }
+}
