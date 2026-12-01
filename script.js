@@ -2201,7 +2201,6 @@ window.loadPendingSource = function() {
     const { source, url } = pendingPlayback;
     playerIframeWrap.innerHTML = `
         <iframe id="active-player-iframe" src="about:blank" allowfullscreen scrolling="no"
-            sandbox="allow-scripts allow-same-origin allow-forms allow-presentation allow-pointer-lock allow-orientation-lock"
             referrerpolicy="no-referrer"
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
             frameborder="0"></iframe>
