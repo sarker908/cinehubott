@@ -134,7 +134,7 @@ const movieYear       = $('movie-year');
 const movieRating     = $('movie-rating');
 const movieLanguage   = $('movie-language');
 const movieAgeRating  = $('movie-age-rating');
-const moviePlatformFilters = $('movie-platform-filters');
+const platformMenuFilters = $('platform-menu-filters');
 
 // TV elements
 const tvGrid          = $('tv-grid');
@@ -157,7 +157,7 @@ const tvYear          = $('tv-year');
 const tvRating        = $('tv-rating');
 const tvLanguage      = $('tv-language');
 const tvAgeRating     = $('tv-age-rating');
-const tvPlatformFilters = $('tv-platform-filters');
+const tvPlatformFilters = null; // provider controls now live in the hamburger menu
 
 // Recommended For You (new — does not affect existing Similar Movies/TV)
 const recommendSection = $('recommended-section');
@@ -1252,29 +1252,24 @@ async function fetchTVDiscover(more = false) {
 // Extends the existing filter system: reuses fetchMoviesDiscover/fetchTVDiscover,
 // the filters-bar UI language, and hideBackBtn/resetSearchInput helpers.
 function renderPlatformFilters() {
-    [moviePlatformFilters, tvPlatformFilters].forEach(bar => {
-        if (!bar) return;
-        bar.innerHTML = '';
-        const frag = document.createDocumentFragment();
-        STREAMING_PLATFORMS.forEach(p => {
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.className = 'platform-btn' + (p.id === '' ? ' active' : ''); // "All" active by default
-            btn.textContent = p.label;
-            btn.dataset.platform = p.id;
-            btn.addEventListener('click', () => selectStreamingPlatform(p.id));
-            frag.appendChild(btn);
-        });
-        bar.appendChild(frag);
+    if (!platformMenuFilters) return;
+    platformMenuFilters.innerHTML = '';
+    const frag = document.createDocumentFragment();
+    STREAMING_PLATFORMS.forEach(p => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'platform-btn' + (p.id === '' ? ' active' : '');
+        btn.textContent = p.label;
+        btn.dataset.platform = p.id;
+        btn.addEventListener('click', () => selectStreamingPlatform(p.id));
+        frag.appendChild(btn);
     });
+    platformMenuFilters.appendChild(frag);
 }
 
 function updatePlatformButtonsUI(id) {
-    [moviePlatformFilters, tvPlatformFilters].forEach(bar => {
-        if (!bar) return;
-        bar.querySelectorAll('.platform-btn').forEach(btn => {
-            btn.classList.toggle('active', btn.dataset.platform === (id || ''));
-        });
+    platformMenuFilters?.querySelectorAll('.platform-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.platform === (id || ''));
     });
 }
 
