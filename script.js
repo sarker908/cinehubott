@@ -864,6 +864,7 @@ function setupSearch(input, btn, suggEl, typeSelect, section) {
         const q = input.value.trim();
         const requestKey = section === 'nav' ? 'nav' : section;
         clearTimeout(input._suggestionTimer);
+        suggestionRequestId[requestKey]++;
         if (q.length < 2) { suggEl.style.display = 'none'; input._activeSuggestionIndex = -1; return; }
         input._suggestionTimer = setTimeout(() => fetchSuggestions(q, section), 260);
         if (section !== 'nav') {
@@ -882,7 +883,9 @@ function setupSearch(input, btn, suggEl, typeSelect, section) {
             e.preventDefault();
             const direction = e.key === 'ArrowDown' ? 1 : -1;
             const current = Number.isInteger(input._activeSuggestionIndex) ? input._activeSuggestionIndex : -1;
-            input._activeSuggestionIndex = (current + direction + items.length) % items.length;
+            input._activeSuggestionIndex = current < 0
+                ? (direction > 0 ? 0 : items.length - 1)
+                : (current + direction + items.length) % items.length;
             items.forEach((item, index) => item.classList.toggle('active', index === input._activeSuggestionIndex));
             items[input._activeSuggestionIndex].scrollIntoView({ block: 'nearest' });
         } else if (e.key === 'Enter') {
@@ -910,9 +913,7 @@ function chooseSuggestion(el, sourceSection) {
     const type = el.dataset.type;
     const id = el.dataset.id;
     const targetSection = type === 'tv' ? 'tv' : 'movie';
-    const input = sourceSection === 'nav'
-        ? (targetSection === 'tv' ? tvSearch : movieSearch)
-        : (sourceSection === 'tv' ? tvSearch : movieSearch);
+    const input = targetSection === 'tv' ? tvSearch : movieSearch;
     const suggEl = sourceSection === 'nav' ? navSearchSuggEl : sourceSection === 'tv' ? tvSuggEl : movieSuggEl;
     input.value = name;
     suggEl.style.display = 'none';
