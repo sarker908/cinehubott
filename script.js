@@ -1445,6 +1445,8 @@ function closePlaybackLayerVisualOnly() {
     document.body.classList.remove('cinehub-playing');
 }
 function parkTitleStreamingOptions() {
+    const direct = $('direct-sources-section');
+    if (direct) direct.hidden = true;
     const parking = $('source-options-parking');
     const direct = $('direct-sources-section');
     const embedded = $('embedded-sources-section');
@@ -1996,6 +1998,7 @@ function renderSources(imdb, type, season, episode, lastSource) {
 // available for the user to pick from manually.
 async function renderDirectSources(request, resumeSeconds, autoPlay = false) {
     const sourceRequestId = ++directSourceRequestId;
+    directSourcesSection.hidden = true;
     directSourcesGrid.innerHTML = '';
     directSourcesEmpty.style.display = 'none';
     directSourceCountBadge.textContent = 'Finding best source…';
@@ -2021,11 +2024,13 @@ async function renderDirectSources(request, resumeSeconds, autoPlay = false) {
 
     if (!top.length) {
         directSourceCountBadge.textContent = '0 sources';
-        directSourcesEmpty.style.display = 'block';
+        directSourcesEmpty.style.display = 'none';
+        directSourcesSection.hidden = true;
         directPlayerWrap.style.display = 'none';
         return;
     }
 
+    directSourcesSection.hidden = false;
     directSourceCountBadge.textContent = `${top.length} sources`;
     if (autoPlay && top.length) {
         loadDirectStreams(top, 0, resumeSeconds || 0);
