@@ -4481,3 +4481,55 @@ html { overflow-x: hidden; }
  .tv-episode-card { flex-basis:205px; }
  .tv-episode-still { height:116px; }
 }
+
+
+/* Season browser refined to match the poster-first reference layout */
+.tv-series-title-row { display:flex; align-items:flex-end; justify-content:space-between; gap:18px; margin:0 0 28px; padding:0 2px; }
+.tv-series-title-row h2 { margin:0; color:#fff; font-size:clamp(22px,2.4vw,32px); font-weight:750; letter-spacing:-.035em; }
+.tv-series-title-row > div { display:flex; gap:clamp(24px,8vw,110px); color:#aeb0b8; font-size:14px; }
+.tv-series-heading { display:flex; align-items:center; justify-content:space-between; gap:14px; margin-bottom:18px; }
+.tv-series-heading h2 { margin:0; }
+.tv-series-heading .tv-season-count { display:block; margin-top:4px; }
+.tv-posters-toggle { border:1px solid rgba(255,255,255,.18); border-radius:12px; padding:9px 17px; color:#d5d6dc; background:rgba(255,255,255,.045); font:600 13px 'DM Sans',sans-serif; cursor:pointer; }
+.tv-posters-toggle:hover { border-color:rgba(255,255,255,.4); background:rgba(255,255,255,.09); }
+.tv-season-tabs.tv-season-poster-mode { display:flex; gap:22px; overflow-x:auto; padding:2px 2px 12px; scrollbar-width:thin; scrollbar-color:rgba(255,255,255,.18) transparent; }
+.tv-season-poster-card { flex:0 0 clamp(132px,16vw,190px); min-width:0; padding:0; border:0; background:transparent; color:#aeb0b8; cursor:pointer; text-align:center; font:inherit; }
+.tv-season-poster { display:block; position:relative; width:100%; aspect-ratio:2/3; overflow:hidden; border:2px solid transparent; border-radius:15px; background:#17191f; transition:transform .22s ease,border-color .22s ease,box-shadow .22s ease; }
+.tv-season-poster img { width:100%; height:100%; display:block; object-fit:cover; }
+.tv-season-poster-shade { position:absolute; inset:35% 0 0; background:linear-gradient(transparent,rgba(0,0,0,.38)); }
+.tv-season-poster-number { position:absolute; left:9px; bottom:9px; padding:4px 7px; border-radius:5px; background:rgba(0,0,0,.65); color:#fff; font-size:9px; font-weight:800; letter-spacing:.08em; }
+.tv-season-poster-card strong { display:block; margin-top:10px; font-size:clamp(13px,1.4vw,17px); font-weight:650; transition:color .2s ease; }
+.tv-season-poster-card:hover .tv-season-poster { transform:translateY(-3px); }
+.tv-season-poster-card.active { color:#fff; }
+.tv-season-poster-card.active .tv-season-poster { border-color:#fff; box-shadow:0 0 0 1px rgba(255,255,255,.2); }
+.tv-season-poster-card.active strong { color:#fff; }
+.tv-season-tabs:not(.tv-season-poster-mode) { display:flex; flex-direction:column; gap:0; }
+.tv-season-tabs:not(.tv-season-poster-mode) .tv-season-poster-card { flex:1 1 auto; display:flex; align-items:center; gap:14px; width:100%; padding:9px 4px; border-bottom:1px solid rgba(255,255,255,.09); text-align:left; }
+.tv-season-tabs:not(.tv-season-poster-mode) .tv-season-poster { width:48px; flex:0 0 48px; aspect-ratio:2/3; border-radius:6px; }
+.tv-season-tabs:not(.tv-season-poster-mode) .tv-season-poster-number { display:none; }
+.tv-season-tabs:not(.tv-season-poster-mode) .tv-season-poster-card strong { margin:0; }
+.tv-episodes-list { gap:18px; padding-bottom:16px; }
+.tv-episode-card { position:relative; flex:0 0 min(550px,78vw); height:clamp(250px,39vw,350px); border:0; border-radius:18px; background:#111; }
+.tv-episode-still { position:absolute; inset:0; height:100%; }
+.tv-episode-still img { filter:brightness(.9); transition:transform .5s ease,filter .4s ease; }
+.tv-episode-card:hover .tv-episode-still img { transform:scale(1.035); filter:brightness(.72); }
+.tv-episode-number { top: auto; bottom: auto; left:18px; top:52%; z-index:2; }
+.tv-episode-play { z-index:2; }
+.tv-episode-copy { position:absolute; z-index:1; inset:auto 0 0; padding:66px 18px 17px; background:linear-gradient(transparent,rgba(0,0,0,.9)); }
+.tv-episode-copy strong { font-size:clamp(16px,1.6vw,21px); margin-bottom:8px; }
+.tv-episode-copy p { min-height:0; -webkit-line-clamp:2; font-size:clamp(12px,1.1vw,15px); line-height:1.45; color:rgba(255,255,255,.9); }
+.tv-episode-copy small { font-size:12px; color:#e5e5e5; }
+.tv-selected-episode { width:min(100% - 96px,1260px); margin:22px auto 10px; color:#aeb0b8; font-size:12px; }
+@media(max-width:800px) {
+ .tv-series-title-row { margin-bottom:20px; }
+ .tv-series-title-row h2 { font-size:22px; }
+ .tv-series-title-row > div { gap:26px; font-size:12px; }
+ .tv-season-tabs.tv-season-poster-mode { gap:16px; }
+ .tv-season-poster-card { flex-basis:clamp(132px,26vw,190px); }
+ .tv-season-poster-card strong { font-size:15px; }
+ .tv-episode-card { flex-basis:78vw; height:clamp(240px,54vw,340px); }
+ .tv-episode-copy { padding:60px 14px 14px; }
+ .tv-episode-number { left:14px; top:49%; }
+ .tv-selected-episode { width:calc(100% - 36px); }
+}
+
