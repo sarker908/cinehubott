@@ -171,6 +171,11 @@ const statsGrid       = $('stats-grid');
 const castModal       = $('cast-modal');
 const castDetails     = $('cast-details');
 const streamingModal  = $('streaming-modal');
+const playbackLayer = $('playback-layer');
+const playbackTitleLabel = $('playback-title-label');
+let activeDetailRequest = 0;
+let activeEpisodeRequest = 0;
+
 
 // Streaming
 const streamingInfo   = $('streaming-info');
@@ -559,16 +564,16 @@ function setupListeners() {
     nextEpBtn?.addEventListener('click', () => navigateEpisode(1));
 
     // Back controls close the expanded movie/streaming window.
-    $('back-to-episodes-btn')?.addEventListener('click', closeStreamingModal);
+    $('back-to-episodes-btn')?.addEventListener('click', closePlaybackLayer);
+    $('close-playback-layer')?.addEventListener('click', closePlaybackLayer);
+    $('close-playback-layer-x')?.addEventListener('click', closePlaybackLayer);
 
     // The hero Play action scrolls to the available in-page player/source controls.
     streamingInfo?.addEventListener('click', async event => {
         const play = event.target.closest('[data-movie-detail-play]');
         if (play) {
-            const target = directPlayerWrap?.style.display !== 'none'
-                ? directPlayerWrap
-                : (directSourcesGrid?.closest('.sources-section') || sourcesGrid?.closest('.sources-section'));
-            target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            const target = directSourcesGrid?.closest('.sources-section') || sourcesGrid?.closest('.sources-section');
+            target?.scrollIntoView({ behavior: 'smooth', block: 'center' });
             return;
         }
         const related = event.target.closest('[data-related-movie]');
@@ -603,6 +608,7 @@ function setupListeners() {
                 currentItem.episode = 1;
                 currentItem.totalEpisodes = seasonData.episodes?.length || 0;
                 streamingInfo.innerHTML = buildTVDetails(currentItem, seasonData.episodes || [], seasonNumber);
+                mountTitleStreamingOptions();
             } catch(err) {
                 console.error(err); notify('Could not load this season', 'error');
             }
@@ -1375,37 +1381,102 @@ function createCard(item, type) {
 }
 
 // ── STREAMING ─────────────────────────────────────────
-window.openMovieStream = async function(movieId) {
-    // Open immediately; the expanded details replace the skeleton when TMDB responds.
+
+function openPlaybackLayer() {
+    if (!playbackLayer) return;
+    playbackLayer.classList.add('is-open');
+    playbackLayer.setAttribute('aria-hidden', 'false');
+    document.body.classList.add('cinehub-playing');
+}
+function closePlaybackLayer() {
+    activeEpisodeRequest++;
+    stopStreaming();
+    playbackLayer?.classList.remove('is-open');
+    playbackLayer?.setAttribute('aria-hidden', 'true');
+    document.body.classList.remove('cinehub-playing');
     episodeNavBar.style.display = 'none';
-    streamingInfo.innerHTML = renderStreamingSkeleton();
+}
+function resetPlaybackForNewTitle() {
+    activeEpisodeRequest++;
+    stopStreaming();
+    closePlaybackLayerVisualOnly();
+    episodeNavBar.style.display = 'none';
+    currentItem = null;
     sourcesGrid.innerHTML = '';
     directSourcesGrid.innerHTML = '';
-    openStreamingModal();
-
+    directSourcesEmpty.style.display = 'none';
+    directSourceCountBadge.textContent = '';
+    sourceCountBadge.textContent = '';
+}
+function closePlaybackLayerVisualOnly() {
+    playbackLayer?.classList.remove('is-open');
+    playbackLayer?.setAttribute('aria-hidden', 'true');
+    document.body.classList.remove('cinehub-playing');
+}
+function mountTitleStreamingOptions() {
+    const target = streamingInfo.querySelector('[data-title-streaming-options]');
+    if (!target) return;
+    const direct = $('direct-sources-section');
+    const embedded = $('embedded-sources-section');
+    if (direct) target.appendChild(direct);
+    if (embedded) target.appendChild(embedded);
+}
+function renderWatchProviderMarkup(regionData, regionCode) {
+    if (!regionData) return '<p class="watch-provider-empty">No streaming services are currently listed for this title in your region.</p>';
+    const groups = [
+        ['Included with subscription', regionData.flatrate || []],
+        ['Free / ad-supported', [...(regionData.free || []), ...(regionData.ads || [])]],
+        ['Rent', regionData.rent || []],
+        ['Buy', regionData.buy || []]
+    ].filter(([,items]) => items.length);
+    if (!groups.length) return '<p class="watch-provider-empty">No streaming services are currently listed for this title in this region.</p>';
+    return groups.map(([label,items]) => {
+        const seen = new Set();
+        const cards = items.filter(p => !seen.has(p.provider_id) && seen.add(p.provider_id)).map(p => {
+            const logo = p.logo_path ? `<img src="${IMG}w92${p.logo_path}" alt="" loading="lazy">` : '';
+            const inner = `${logo}<span>${escHtml(p.provider_name)}</span>`;
+            return regionData.link
+                ? `<a class="watch-provider-card" href="${escAttr(regionData.link)}" target="_blank" rel="noopener noreferrer">${inner}</a>`
+                : `<span class="watch-provider-card">${inner}</span>`;
+        }).join('');
+        return `<div class="watch-provider-group"><h4>${label}</h4><div class="watch-provider-list">${cards}</div></div>`;
+    }).join('') + `<p class="watch-provider-region">Availability shown for ${regionCode}. Check the service for current plan and title availability.</p>`;
+}
+async function loadWatchProviders(type, id, requestId) {
+    const slot = streamingInfo.querySelector('[data-watch-provider-content]');
+    if (!slot) return;
     try {
-        const movie = await api(`movie/${movieId}`, {
-            append_to_response: 'external_ids,credits,videos,similar,release_dates'
-        });
+        const data = await api(`${type}/${id}/watch/providers`);
+        if (requestId !== activeDetailRequest || !currentItem || currentItem.id != id) return;
+        const region = data.results?.BD ? 'BD' : (data.results?.US ? 'US' : Object.keys(data.results || {})[0]);
+        slot.innerHTML = renderWatchProviderMarkup(region ? data.results[region] : null, region || 'your region');
+    } catch (err) {
+        if (requestId === activeDetailRequest && slot.isConnected) {
+            slot.innerHTML = '<p class="watch-provider-empty">Streaming-service availability could not be loaded.</p>';
+        }
+    }
+}
+
+window.openMovieStream = async function(movieId) {
+    const requestId = ++activeDetailRequest;
+    resetPlaybackForNewTitle();
+    streamingInfo.innerHTML = renderStreamingSkeleton();
+    openStreamingModal();
+    try {
+        const movie = await api(`movie/${movieId}`, { append_to_response: 'external_ids,credits,videos,similar,release_dates' });
+        if (requestId !== activeDetailRequest) return;
         const imdb = movie.imdb_id || movie.external_ids?.imdb_id || null;
         const saved = continueWatching.find(x => x.id == movieId && x.type === 'movie');
-
-        currentItem = {
-            ...movie,
-            media_type: 'movie',
-            imdb_id: imdb,
-            progress: saved?.progress || 0,
-            lastSource: saved?.lastSource || null,
-            runtimeMin: movie.runtime || null
-        };
-
+        currentItem = { ...movie, media_type:'movie', imdb_id:imdb, progress:saved?.progress || 0,
+            lastSource:saved?.lastSource || null, runtimeMin:movie.runtime || null };
         streamingInfo.innerHTML = buildMovieDetails(movie);
-
+        if (playbackTitleLabel) playbackTitleLabel.textContent = movie.title || 'Movie';
+        mountTitleStreamingOptions();
+        loadWatchProviders('movie', movieId, requestId);
         if (imdb) {
             renderSources(imdb, 'movie', null, null, saved?.lastSource);
-            const resumeSeconds = (saved?.progress && movie.runtime)
-                ? (saved.progress / 100) * movie.runtime * 60 : 0;
-            renderDirectSources({ imdbId: imdb, tmdbId: movie.id, type: 'movie' }, resumeSeconds);
+            const resumeSeconds = (saved?.progress && movie.runtime) ? (saved.progress / 100) * movie.runtime * 60 : 0;
+            renderDirectSources({ imdbId:imdb, tmdbId:movie.id, type:'movie' }, resumeSeconds);
         } else {
             directSourcesGrid.innerHTML = '<div class="sources-empty-msg">No IMDb ID is available for streaming sources.</div>';
             directSourceCountBadge.textContent = 'Unavailable';
@@ -1413,46 +1484,46 @@ window.openMovieStream = async function(movieId) {
             sourceCountBadge.textContent = '0 players';
         }
     } catch(err) {
-        console.error(err);
-        notify('Failed to load movie details', 'error');
-        closeStreamingModal();
+        if (requestId !== activeDetailRequest) return;
+        console.error(err); notify('Failed to load movie details', 'error'); closeStreamingModal();
     }
 };
 
 window.openTVEpisodes = async function(showId) {
-    episodeNavBar.style.display = 'none';
+    const requestId = ++activeDetailRequest;
+    resetPlaybackForNewTitle();
     streamingInfo.innerHTML = renderStreamingSkeleton();
-    sourcesGrid.innerHTML = '';
-    directSourcesGrid.innerHTML = '';
     openStreamingModal();
     try {
-        const show = await api(`tv/${showId}`, { append_to_response: 'external_ids,aggregate_credits,videos,similar,content_ratings' });
+        const show = await api(`tv/${showId}`, { append_to_response:'external_ids,aggregate_credits,videos,similar,content_ratings' });
+        if (requestId !== activeDetailRequest) return;
         const imdb = show.external_ids?.imdb_id || null;
         const seasons = (show.seasons || []).filter(s => s.season_number > 0);
         const saved = continueWatching.find(x => x.id == showId && x.type === 'tv');
         const seasonNumber = seasons.find(s => s.season_number === saved?.season)?.season_number || seasons[0]?.season_number || 1;
         const seasonData = await api(`tv/${showId}/season/${seasonNumber}`);
-        const initialEpisode = seasonData.episodes?.find(ep => ep.episode_number === (saved?.season === seasonNumber ? saved.episode : 1))
-            || seasonData.episodes?.[0] || null;
+        if (requestId !== activeDetailRequest) return;
+        const initialEpisode = seasonData.episodes?.find(ep => ep.episode_number === (saved?.season === seasonNumber ? saved.episode : 1)) || seasonData.episodes?.[0] || null;
         currentItem = { ...show, media_type:'tv', imdb_id:imdb, showId, season:seasonNumber,
             episode:initialEpisode?.episode_number || 1, totalEpisodes:seasonData.episodes?.length || 0,
             progress:saved?.progress || 0, lastSource:saved?.lastSource || null,
             runtimeMin:initialEpisode?.runtime || show.episode_run_time?.[0] || null };
         streamingInfo.innerHTML = buildTVDetails(show, seasonData.episodes || [], seasonNumber);
+        if (playbackTitleLabel) playbackTitleLabel.textContent = show.name || 'Series';
+        mountTitleStreamingOptions();
+        loadWatchProviders('tv', showId, requestId);
         if (imdb && initialEpisode) {
             renderSources(imdb, 'tv', seasonNumber, initialEpisode.episode_number, saved?.lastSource || null);
-            const resumeSeconds = (saved?.progress && currentItem.runtimeMin)
-                ? (saved.progress / 100) * currentItem.runtimeMin * 60 : 0;
-            renderDirectSources({ imdbId:imdb, tmdbId:show.id, type:'tv',
-                season:seasonNumber, episode:initialEpisode.episode_number }, resumeSeconds);
-        }
-        if (!imdb) {
-            directSourcesGrid.innerHTML = '<div class="sources-empty-msg">Streaming sources are unavailable because this series has no IMDb ID.</div>';
+            const resumeSeconds = (saved?.progress && currentItem.runtimeMin) ? (saved.progress / 100) * currentItem.runtimeMin * 60 : 0;
+            renderDirectSources({ imdbId:imdb, tmdbId:show.id, type:'tv', season:seasonNumber, episode:initialEpisode.episode_number }, resumeSeconds);
+        } else {
+            directSourcesGrid.innerHTML = '<div class="sources-empty-msg">Streaming sources are unavailable for this series.</div>';
             directSourceCountBadge.textContent = 'Unavailable';
             sourcesGrid.innerHTML = '<div class="sources-empty-msg">No embedded sources are available for this series.</div>';
             sourceCountBadge.textContent = '0 players';
         }
     } catch(err) {
+        if (requestId !== activeDetailRequest) return;
         console.error(err); notify('Failed to load series details', 'error'); closeStreamingModal();
     }
 };
@@ -1554,7 +1625,9 @@ window.playEpisode = async function(showId, imdb, season, episode, savedSource =
 };
 
 async function loadEpisode(showId, imdb, season, episode, savedSource = null) {
+    const requestId = ++activeEpisodeRequest;
     stopStreaming();
+    openPlaybackLayer();
     // Keep the season/episode browser visible while a selected episode loads.
     // Movies and legacy TV entry points still use the standard loading skeleton.
     const keepTVDetails = currentItem?.media_type === 'tv' && currentItem?.id == showId &&
@@ -1572,7 +1645,9 @@ async function loadEpisode(showId, imdb, season, episode, savedSource = null) {
     if (streamingModal.style.display !== 'flex') openStreamingModal();
     try {
         const show = await api(`tv/${showId}`);
+        if (requestId !== activeEpisodeRequest || currentItem?.id != showId) return;
         const seasonData = await api(`tv/${showId}/season/${season}`);
+        if (requestId !== activeEpisodeRequest || currentItem?.id != showId) return;
         const totalEps = seasonData.episodes.length;
         const ep = seasonData.episodes.find(e => e.episode_number == episode) || {};
         const saved = continueWatching.find(x => x.id == showId && x.type === 'tv' && x.season == season && x.episode == episode);
@@ -1587,6 +1662,7 @@ async function loadEpisode(showId, imdb, season, episode, savedSource = null) {
         };
 
         currentEpLabel.textContent = `S${season} • E${episode} • ${ep.name || ''}`;
+        if (playbackTitleLabel) playbackTitleLabel.textContent = `${show.name || 'Series'} · S${season} E${episode}`;
         const selectedTVLabel = streamingInfo.querySelector('.tv-selected-episode');
         if (selectedTVLabel) selectedTVLabel.textContent = `Selected: S${season} E${episode} • ${ep.name || ''}`;
         prevEpBtn.disabled = episode <= 1;
@@ -1603,7 +1679,7 @@ async function loadEpisode(showId, imdb, season, episode, savedSource = null) {
         const resumeSeconds = (saved?.progress && epRuntime) ? (saved.progress / 100) * epRuntime * 60 : 0;
         // update-in-place, don't reload the whole website / bounce back to details (rule #16)
         renderDirectSources({ imdbId: imdb, tmdbId: showId, type: 'tv', season, episode }, resumeSeconds);
-    } catch(err) { console.error(err); notify('Failed to load episode', 'error'); closeModal(streamingModal); }
+    } catch(err) { if (requestId !== activeEpisodeRequest) return; console.error(err); notify('Failed to load episode', 'error'); closePlaybackLayer(); }
 }
 
 function navigateEpisode(dir) {
@@ -1687,6 +1763,7 @@ function buildMovieDetails(movie) {
                     <button class="movie-detail-watchlist" type="button" onclick="toggleWatchlist(${Number(movie.id)}, 'movie', currentItem)"><i class="fas fa-bookmark"></i> Watchlist</button>
                 </div>
                 <p class="movie-detail-overview">${escHtml(movie.overview || 'No overview is available for this movie.')}</p>
+                <section class="watch-provider-section"><div class="watch-provider-heading"><h3>Where to Watch</h3><span>Streaming services</span></div><div class="watch-provider-content" data-watch-provider-content><p class="watch-provider-empty">Checking streaming availability…</p></div></section>
             </div>
         </section>
 
@@ -1776,6 +1853,7 @@ function buildTVDetails(show, episodes = [], activeSeason = 1) {
           </div>
           <div class="movie-detail-meta tv-detail-meta"><span>${escHtml(yearLabel)}</span>${cert ? `<span class="movie-certification">${escHtml(cert)}</span>` : ''}${score ? `<span class="movie-rating"><i class="fas fa-star"></i> ${score.toFixed(1)} <small>/ 10</small></span>` : ''}${votes ? `<span>${votes.toLocaleString()} votes</span>` : ''}<span>${escHtml(show.status || 'Status unavailable')}</span></div>
           <p class="movie-detail-overview tv-detail-overview">${escHtml(show.overview || 'No overview is available for this series.')}</p><button class="tv-overview-more" type="button" data-tv-overview-more>Show More</button>
+          <section class="watch-provider-section"><div class="watch-provider-heading"><h3>Where to Watch</h3><span>Streaming services</span></div><div class="watch-provider-content" data-watch-provider-content><p class="watch-provider-empty">Checking streaming availability…</p></div></section>
         </div>
       </section>
       <div class="movie-detail-body tv-detail-body">
@@ -1892,16 +1970,22 @@ async function renderDirectSources(request, resumeSeconds) {
             <div class="source-card-sub">${stream.quality ? stream.quality + 'p · ' : ''}${escHtml(stream.streamType.toUpperCase())}${stream.language ? ' · ' + escHtml(stream.language) : ''}</div>
             <div class="source-card-cta"><i class="fas fa-play-circle"></i> Click to play</div>
         `;
-        card.addEventListener('click', () => loadDirectStreams(top, i, 0));
+        card.addEventListener('click', () => { openPlaybackLayer(); loadDirectStreams(top, i, 0); });
         directSourcesGrid.appendChild(card);
     });
 
-    // Auto-load the top-ranked direct stream (top3 fallback chain starts here).
-    loadDirectStreams(top, 0, resumeSeconds || 0);
+    // Recommend the highest-ranked source, but never start playback without a user click.
+    if (top[0]) {
+        const note = document.createElement('p');
+        note.className = 'source-recommendation-note';
+        note.textContent = `Suggested: ${top[0].provider}${top[0].quality ? ' · '+top[0].quality+'p' : ''}. Select a source to start playback.`;
+        directSourcesGrid.prepend(note);
+    }
 }
 
 function loadDirectStreams(streams, startIndex, resumeSeconds) {
     if (!streams.length) return;
+    openPlaybackLayer();
 
     // Switching into DIRECT mode — destroy any active embedded iframe
     // first so only one player is ever active at a time (rule #14).
@@ -1946,6 +2030,7 @@ function loadDirectStreams(streams, startIndex, resumeSeconds) {
 
 function playSource(source, tmdbId) {
     if (!currentItem) return;
+    openPlaybackLayer();
     const url = source.getUrl(currentItem.imdb_id, currentItem.media_type, currentItem.season, currentItem.episode, tmdbId || currentItem.id);
     if (!url) { notify(`${source.name} unavailable for this title`, 'warning'); return; }
 
@@ -2648,6 +2733,9 @@ function openStreamingModal() {
 
 function closeStreamingModal(fromHistory = false) {
     const shouldRestoreHistory = !fromHistory && history.state?.cinehubStreamingModal;
+    activeDetailRequest++;
+    activeEpisodeRequest++;
+    closePlaybackLayerVisualOnly();
     closeModal(streamingModal);
     stopStreaming();
     if (shouldRestoreHistory) {
@@ -2667,7 +2755,8 @@ window.addEventListener('popstate', () => {
 document.addEventListener('keydown', event => {
     if (event.key === 'Escape' && streamingModal.style.display === 'flex') {
         event.preventDefault();
-        closeStreamingModal();
+        if (playbackLayer?.classList.contains('is-open')) closePlaybackLayer();
+        else closeStreamingModal();
     }
 });
 
