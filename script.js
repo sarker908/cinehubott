@@ -905,6 +905,9 @@ function setupSearch(input, btn, suggEl, typeSelect, section) {
                 movieSearch.value = input.value;
                 movieSearchType.value = 'movie';
                 navSearchPanel.classList.remove('open');
+                navSearchPanel.setAttribute('aria-hidden', 'true');
+                navSearchBtn?.classList.remove('active');
+                navSearchBtn?.setAttribute('aria-expanded', 'false');
                 runSearch('movie');
             } else runSearch(section);
         } else if (e.key === 'Escape') {
@@ -935,7 +938,7 @@ function chooseSuggestion(el, sourceSection) {
     if (type === 'tv') switchSection('tvshows');
     else if (type === 'movie' || type === 'actor') switchSection('movies');
     if (type === 'actor') {
-        searchByActor(name, targetSection, id);
+        searchByActor(name, targetSection, id).then(() => showBackBtn(targetSection));
     } else {
         const typeSelect = targetSection === 'tv' ? tvSearchType : movieSearchType;
         typeSelect.value = type;
