@@ -4771,3 +4771,30 @@ html { overflow-x: hidden; }
     flex: 0 0 40px;
   }
 }
+
+
+/* Desktop provider shortcuts below the hero. Hamburger is mobile-only. */
+@media (min-width: 769px) {
+  .mobile-nav-actions { display: none !important; }
+  .mobile-menu-btn { display: none !important; }
+  .desktop-platform-strip { display: block; position: relative; z-index: 2; background: linear-gradient(180deg, rgba(14,14,19,.98), rgba(10,10,14,.96)); border-bottom: 1px solid rgba(255,255,255,.07); }
+  .desktop-platform-inner { width: min(1420px, calc(100% - 80px)); min-height: 82px; margin: 0 auto; display: flex; align-items: center; gap: 28px; }
+  .desktop-platform-heading { flex: 0 0 auto; color: var(--text-dim); font-size: 10px; font-weight: 700; letter-spacing: 2.2px; white-space: nowrap; }
+  .desktop-platform-filters { flex: 1; display: flex; align-items: center; justify-content: space-between; flex-wrap: nowrap; gap: 10px; margin: 0; padding: 0; border: 0; }
+  .desktop-platform-filters .platform-btn { min-width: 94px; min-height: 48px; padding: 7px 12px; display: inline-flex; align-items: center; justify-content: center; gap: 9px; border-radius: 9px; background: rgba(255,255,255,.035); border-color: rgba(255,255,255,.075); }
+  .desktop-platform-filters .platform-logo { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; color: #fff; font-size: 17px; line-height: 1; font-weight: 900; letter-spacing: -.8px; }
+  .desktop-platform-filters [data-platform="8"] .platform-logo { color: #e50914; font: 900 25px Arial,sans-serif; }
+  .desktop-platform-filters [data-platform="337"] .platform-logo { color: #70a9ff; font-size: 16px; }
+  .desktop-platform-filters [data-platform="9"] .platform-logo { color: #00a8e1; font-size: 11px; letter-spacing: -1px; }
+  .desktop-platform-filters [data-platform="1899"] .platform-logo { font-size: 19px; letter-spacing: -1.5px; }
+  .desktop-platform-filters [data-platform="350"] .platform-logo { font-size: 13px; }
+  .desktop-platform-filters [data-platform="15"] .platform-logo { color: #1ce783; font-size: 16px; letter-spacing: -1px; }
+  .desktop-platform-filters [data-platform="386"] .platform-logo { color: #f5c518; font-size: 22px; }
+  .desktop-platform-filters [data-platform="283"] .platform-logo { color: #f47521; font-size: 17px; }
+  .desktop-platform-filters .platform-label { font-size: 11px; font-weight: 600; }
+  .desktop-platform-filters .platform-btn.active { background: rgba(200,16,46,.15); border-color: rgba(237,41,72,.65); color: #fff; }
+}
+@media (max-width: 768px) {
+  .desktop-platform-strip { display: none !important; }
+  .mobile-nav-actions { display: flex; }
+}
