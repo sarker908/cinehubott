@@ -1554,8 +1554,9 @@ async function loadEpisode(showId, imdb, season, episode, savedSource = null) {
         const saved = continueWatching.find(x => x.id == showId && x.type === 'tv' && x.season == season && x.episode == episode);
 
         currentItem = {
-            ...(currentItem?.media_type === 'tv' && currentItem?.id == showId ? currentItem : show),
-            ...show, media_type: 'tv', imdb_id: imdb, showId,
+            ...show,
+            ...(currentItem?.media_type === 'tv' && currentItem?.id == showId ? currentItem : {}),
+            media_type: 'tv', imdb_id: imdb, showId,
             season, episode, totalEpisodes: totalEps,
             progress: saved?.progress || 0, lastSource: savedSource,
             runtimeMin: ep.runtime || show.episode_run_time?.[0] || null
