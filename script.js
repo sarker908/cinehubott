@@ -309,7 +309,8 @@ async function fetchImdbTop250(more = false) {
         });
         movieTotalPages = d.total_pages;
         renderMovies(d.results, !more);
-    } catch { notify('Failed to load IMDb Top 250', 'error'); }
+        return true;
+    } catch { notify('Failed to load IMDb Top 250', 'error'); return false; }
     finally { hideLoading(movieLoading, movieGrid); }
 }
 
@@ -350,7 +351,8 @@ async function fetchSuperheroMovies(more = false) {
 
         movieTotalPages = Math.max(marvelRes.total_pages, dcRes.total_pages);
         renderMovies(merged, !more);
-    } catch { notify('Failed to load superhero movies', 'error'); }
+        return true;
+    } catch { notify('Failed to load superhero movies', 'error'); return false; }
     finally { hideLoading(movieLoading, movieGrid); }
 }
 
@@ -699,14 +701,8 @@ function setupListeners() {
     // Start loading on pointer release as a fallback for browsers/environments
     // where the synthesized click is swallowed. loadMoreMovies/loadMoreTV set
     // the button disabled immediately, so the following click cannot double-load.
-    movieLoadMore.addEventListener('pointerup', (e) => {
-        if (e.isPrimary === false || (e.pointerType === 'mouse' && e.button !== 0)) return;
-        loadMoreMovies();
-    });
-    tvLoadMore.addEventListener('pointerup', (e) => {
-        if (e.isPrimary === false || (e.pointerType === 'mouse' && e.button !== 0)) return;
-        loadMoreTV();
-    });
+    // Native click works for mouse, keyboard, and touch. Avoid a second
+    // pointerup handler racing the browser's synthesized click on mobile.
     movieLoadMore.addEventListener('click', loadMoreMovies);
     tvLoadMore.addEventListener('click', loadMoreTV);
 
@@ -992,7 +988,8 @@ async function fetchMovies(endpoint, more = false) {
         }
         movieTotalPages = d.total_pages;
         renderMovies(d.results, !more);
-    } catch { notify('Failed to load movies', 'error'); }
+        return true;
+    } catch { notify('Failed to load movies', 'error'); return false; }
     finally { hideLoading(movieLoading, movieGrid); }
 }
 
@@ -1002,7 +999,8 @@ async function fetchMovieSearch(q, more = false) {
         if (!d.results.length) notify('No results found', 'info');
         movieTotalPages = d.total_pages;
         renderMovies(d.results, !more);
-    } catch { notify('Search failed', 'error'); }
+        return true;
+    } catch { notify('Search failed', 'error'); return false; }
     finally { hideLoading(movieLoading, movieGrid); }
 }
 
@@ -1025,7 +1023,8 @@ async function fetchMoviesDiscover(more = false) {
         if (!d.results.length) notify('No movies match filters', 'info');
         movieTotalPages = d.total_pages;
         renderMovies(d.results, !more);
-    } catch { notify('Failed to apply filters', 'error'); }
+        return true;
+    } catch { notify('Failed to apply filters', 'error'); return false; }
     finally { hideLoading(movieLoading, movieGrid); }
 }
 
@@ -1091,7 +1090,8 @@ async function fetchTVSorted(endpoint = 'tv/airing_today', more = false) {
 
         tvTotalPages = Math.max(premiumRes.total_pages, broadRes.total_pages);
         renderTV(merged, !more);
-    } catch { notify('Failed to load TV shows', 'error'); }
+        return true;
+    } catch { notify('Failed to load TV shows', 'error'); return false; }
     finally { hideLoading(tvLoading, tvGrid); }
 }
 
@@ -1101,7 +1101,8 @@ async function fetchTVSearch(q, more = false) {
         if (!d.results.length) notify('No results found', 'info');
         tvTotalPages = d.total_pages;
         renderTV(d.results, !more);
-    } catch { notify('Search failed', 'error'); }
+        return true;
+    } catch { notify('Search failed', 'error'); return false; }
     finally { hideLoading(tvLoading, tvGrid); }
 }
 
@@ -1127,7 +1128,8 @@ async function fetchTVDiscover(more = false) {
         if (!results.length) notify('No shows match filters', 'info');
         tvTotalPages = d.total_pages;
         renderTV(results, !more);
-    } catch { notify('Failed to apply filters', 'error'); }
+        return true;
+    } catch { notify('Failed to apply filters', 'error'); return false; }
     finally { hideLoading(tvLoading, tvGrid); }
 }
 
@@ -1296,13 +1298,17 @@ async function loadMoreMovies() {
             movieFilters.genre || movieFilters.year || movieFilters.language ||
             Number(movieFilters.rating) > 0 || movieFilters.ageRating || movieFilters.platform
         );
-        if (movieQuery) await fetchMovieSearch(movieQuery, true);
-        else if (hasActiveFilters) await fetchMoviesDiscover(true);
-        else if (currentMovieEndpoint === 'imdb_top_250') await fetchImdbTop250(true);
-        else if (currentMovieEndpoint === 'superhero_movies') await fetchSuperheroMovies(true);
-        else await fetchMovies(currentMovieEndpoint, true);
+        let loaded = true;
+        if (movieQuery) loaded = await fetchMovieSearch(movieQuery, true);
+        else if (hasActiveFilters) loaded = await fetchMoviesDiscover(true);
+        else if (currentMovieEndpoint === 'imdb_top_250') loaded = await fetchImdbTop250(true);
+        else if (currentMovieEndpoint === 'superhero_movies') loaded = await fetchSuperheroMovies(true);
+        else loaded = await fetchMovies(currentMovieEndpoint, true);
 
-        if (movieResults.length === previousCount && moviePage > previousPage) {
+        if (loaded === false) {
+            moviePage = previousPage;
+            notify('Could not load more movies. Please try again.', 'error');
+        } else if (movieResults.length === previousCount && moviePage > previousPage) {
             notify('No additional movies were returned. Try again in a moment.', 'warning');
         }
     } catch (error) {
@@ -1334,11 +1340,15 @@ async function loadMoreTV() {
             tvFilters.genre || tvFilters.year || tvFilters.language ||
             Number(tvFilters.rating) > 0 || tvFilters.ageRating || tvFilters.platform
         );
-        if (tvQuery) await fetchTVSearch(tvQuery, true);
-        else if (hasActiveFilters) await fetchTVDiscover(true);
-        else await fetchTVSorted(currentTvEndpoint, true);
+        let loaded = true;
+        if (tvQuery) loaded = await fetchTVSearch(tvQuery, true);
+        else if (hasActiveFilters) loaded = await fetchTVDiscover(true);
+        else loaded = await fetchTVSorted(currentTvEndpoint, true);
 
-        if (tvResults.length === previousCount && tvPage > previousPage) {
+        if (loaded === false) {
+            tvPage = previousPage;
+            notify('Could not load more shows. Please try again.', 'error');
+        } else if (tvResults.length === previousCount && tvPage > previousPage) {
             notify('No additional shows were returned. Try again in a moment.', 'warning');
         }
     } catch (error) {
