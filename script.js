@@ -538,7 +538,7 @@ function setupListeners() {
     document.querySelector('.close-similar')?.addEventListener('click', () => closeModal(similarModal));
     document.querySelector('.close-stats')?.addEventListener('click', () => closeModal(statsModal));
     document.querySelector('.close-cast')?.addEventListener('click', () => closeModal(castModal));
-    document.querySelector('.close-streaming')?.addEventListener('click', closeStreamingModal);
+    document.querySelectorAll('.close-streaming').forEach(button => button.addEventListener('click', closeStreamingModal));
 
     // Click outside modal — NOT for streaming modal to prevent misclick
     document.addEventListener('click', e => {
@@ -2498,6 +2498,8 @@ function openStreamingModal() {
     if (!history.state?.cinehubStreamingModal) {
         history.pushState({ ...(history.state || {}), cinehubStreamingModal: true }, '');
     }
+    const modalBox = streamingModal.querySelector('.streaming-box');
+    if (modalBox) modalBox.scrollTop = 0;
     openModal(streamingModal);
 }
 
