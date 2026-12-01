@@ -558,12 +558,21 @@ function setupListeners() {
     prevEpBtn?.addEventListener('click', () => navigateEpisode(-1));
     nextEpBtn?.addEventListener('click', () => navigateEpisode(1));
 
-    // Back to Episodes button
-    $('back-to-episodes-btn')?.addEventListener('click', () => {
-        if (currentItem && currentItem.media_type === 'tv') {
-            closeStreamingModal();
-            window.openTVEpisodes(currentItem.showId || currentItem.id);
+    // Back controls close the expanded movie/streaming window.
+    $('back-to-episodes-btn')?.addEventListener('click', closeStreamingModal);
+
+    // The hero Play action scrolls to the available in-page player/source controls.
+    streamingInfo?.addEventListener('click', event => {
+        const play = event.target.closest('[data-movie-detail-play]');
+        if (play) {
+            const target = directPlayerWrap?.style.display !== 'none'
+                ? directPlayerWrap
+                : (directSourcesGrid?.closest('.sources-section') || sourcesGrid?.closest('.sources-section'));
+            target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            return;
         }
+        const related = event.target.closest('[data-related-movie]');
+        if (related) window.openMovieStream(Number(related.dataset.relatedMovie));
     });
 
     // ── developer diagnostics + addon manager (dev mode only) ──
@@ -1323,36 +1332,47 @@ function createCard(item, type) {
 
 // ── STREAMING ─────────────────────────────────────────
 window.openMovieStream = async function(movieId) {
-    // Open immediately with a skeleton (replaces the old "Loading..." toast)
-    // so the modal responds instantly; real details swap in once fetched.
+    // Open immediately; the expanded details replace the skeleton when TMDB responds.
     episodeNavBar.style.display = 'none';
     streamingInfo.innerHTML = renderStreamingSkeleton();
     sourcesGrid.innerHTML = '';
-    openModal(streamingModal);
-    try {
-        const movie = await api(`movie/${movieId}`, { append_to_response: 'external_ids' });
-        const imdb = movie.imdb_id || movie.external_ids?.imdb_id;
-        if (!imdb) { notify('Could not find streaming ID', 'error'); closeModal(streamingModal); return; }
+    directSourcesGrid.innerHTML = '';
+    openStreamingModal();
 
+    try {
+        const movie = await api(`movie/${movieId}`, {
+            append_to_response: 'external_ids,credits,videos,similar,release_dates'
+        });
+        const imdb = movie.imdb_id || movie.external_ids?.imdb_id || null;
         const saved = continueWatching.find(x => x.id == movieId && x.type === 'movie');
 
-        currentItem = { ...movie, media_type: 'movie', imdb_id: imdb,
-            progress: saved?.progress || 0, lastSource: saved?.lastSource || null,
-            runtimeMin: movie.runtime || null };
+        currentItem = {
+            ...movie,
+            media_type: 'movie',
+            imdb_id: imdb,
+            progress: saved?.progress || 0,
+            lastSource: saved?.lastSource || null,
+            runtimeMin: movie.runtime || null
+        };
 
-        streamingInfo.innerHTML = buildStreamingInfo(
-            movie.poster_path, movie.title,
-            movie.release_date?.slice(0,4), movie.vote_average,
-            movie.runtime ? movie.runtime + ' min' : null,
-            movie.overview,
-            movie.backdrop_path
-        );
+        streamingInfo.innerHTML = buildMovieDetails(movie);
 
-        renderSources(imdb, 'movie', null, null, saved?.lastSource);
-
-        const resumeSeconds = (saved?.progress && movie.runtime) ? (saved.progress / 100) * movie.runtime * 60 : 0;
-        renderDirectSources({ imdbId: imdb, tmdbId: movie.id, type: 'movie' }, resumeSeconds);
-    } catch(err) { console.error(err); notify('Failed to open stream', 'error'); closeModal(streamingModal); }
+        if (imdb) {
+            renderSources(imdb, 'movie', null, null, saved?.lastSource);
+            const resumeSeconds = (saved?.progress && movie.runtime)
+                ? (saved.progress / 100) * movie.runtime * 60 : 0;
+            renderDirectSources({ imdbId: imdb, tmdbId: movie.id, type: 'movie' }, resumeSeconds);
+        } else {
+            directSourcesGrid.innerHTML = '<div class="sources-empty-msg">No IMDb ID is available for streaming sources.</div>';
+            directSourceCountBadge.textContent = 'Unavailable';
+            sourcesGrid.innerHTML = '<div class="sources-empty-msg">No embedded sources are available for this title.</div>';
+            sourceCountBadge.textContent = '0 players';
+        }
+    } catch(err) {
+        console.error(err);
+        notify('Failed to load movie details', 'error');
+        closeStreamingModal();
+    }
 };
 
 window.openTVEpisodes = async function(showId) {
@@ -1479,7 +1499,7 @@ async function loadEpisode(showId, imdb, season, episode, savedSource = null) {
     directSourcesGrid.innerHTML = '';
     directSourcesEmpty.style.display = 'none';
     directPlayerWrap.style.display = 'none';
-    openModal(streamingModal);
+    openStreamingModal();
     try {
         const show = await api(`tv/${showId}`);
         const seasonData = await api(`tv/${showId}/season/${season}`);
@@ -1524,29 +1544,117 @@ function navigateEpisode(dir) {
     loadEpisode(currentItem.showId, currentItem.imdb_id, currentItem.season, newEp, currentItem.lastSource);
 }
 
-function buildStreamingInfo(poster, title, year, rating, meta, overview, backdrop) {
-    // Use backdrop for the bg (landscape, looks better), fall back to poster
-    const bgPath    = backdrop || poster;
-    const posterUrl = bgPath   ? `${IMG}original${bgPath}` : null;
-    const thumbUrl  = poster   ? `${IMG}w200${poster}` : PLACEHOLDER;
-    const bgStyle   = posterUrl
-        ? `background: url('${posterUrl}') center/cover no-repeat;`
-        : '';
-    return `
-        <div class="streaming-hero" style="${bgStyle}">
-            <div class="streaming-hero-overlay"></div>
-            <div class="streaming-hero-content">
-                <img src="${thumbUrl}" alt="${escHtml(title)}" class="streaming-poster"
-                     onerror="this.src='${PLACEHOLDER}'">
-                <div class="streaming-details">
-                    <h2>${escHtml(title)}${year ? ` <span class="streaming-year">(${year})</span>` : ''}</h2>
-                    <div class="streaming-meta">
-                        ${rating ? `<span class="gold"><i class="fas fa-star"></i> ${parseFloat(rating).toFixed(1)}/10</span>` : ''}
-                        ${meta ? `<span><i class="fas fa-info-circle"></i> ${escHtml(String(meta))}</span>` : ''}
-                    </div>
-                    <p class="streaming-overview">${escHtml(overview || '')}</p>
-                </div>
+function buildMovieDetails(movie) {
+    const title = movie.title || 'Untitled';
+    const year = movie.release_date?.slice(0, 4) || 'Year unavailable';
+    const backdrop = movie.backdrop_path ? `${IMG}original${movie.backdrop_path}` : '';
+    const genres = (movie.genres || []).map(g => g.name).filter(Boolean);
+    const crew = movie.credits?.crew || [];
+    const cast = (movie.credits?.cast || []).slice(0, 14);
+    const directors = crew.filter(p => p.job === 'Director').slice(0, 2);
+    const writers = crew.filter(p => ['Writer', 'Screenplay', 'Story'].includes(p.job)).slice(0, 4);
+    const companies = (movie.production_companies || []).slice(0, 6);
+    const trailers = (movie.videos?.results || [])
+        .filter(v => v.site === 'YouTube' && ['Trailer', 'Teaser'].includes(v.type))
+        .slice(0, 8);
+    const recommendations = (movie.similar?.results || []).slice(0, 12);
+    const releaseEntries = (movie.release_dates?.results || []);
+    const preferredRelease = releaseEntries.find(x => x.iso_3166_1 === 'US') ||
+        releaseEntries.find(x => x.iso_3166_1 === 'GB') || releaseEntries[0];
+    const certification = preferredRelease?.release_dates?.find(x => x.certification)?.certification || '';
+    const runtime = movie.runtime ? `${Math.floor(movie.runtime / 60)}h ${movie.runtime % 60}m` : 'Not available';
+    const releaseDate = movie.release_date || 'Not available';
+    const rating = Number(movie.vote_average || 0);
+    const voteCount = Number(movie.vote_count || 0);
+    const money = value => value ? new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(value) : 'Not available';
+    const personImage = path => path ? `${IMG}w185${path}` : PLACEHOLDER;
+    const posterImage = path => path ? `${IMG}w342${path}` : PLACEHOLDER;
+    const companyMarkup = companies.length ? companies.map(company => `
+        <div class="movie-company">
+            ${company.logo_path
+                ? `<img src="${IMG}w185${company.logo_path}" alt="${escHtml(company.name)}" loading="lazy">`
+                : `<span>${escHtml(company.name)}</span>`}
+        </div>`).join('') : '<p class="movie-muted">Production information unavailable.</p>';
+    const castMarkup = cast.length ? cast.map(person => `
+        <article class="movie-cast-card">
+            <img src="${personImage(person.profile_path)}" alt="${escHtml(person.name)}" loading="lazy" onerror="this.src='${PLACEHOLDER}'">
+            <strong title="${escHtml(person.name)}">${escHtml(person.name)}</strong>
+            <span title="${escHtml(person.character || '')}">${escHtml(person.character || 'Cast')}</span>
+        </article>`).join('') : '<p class="movie-muted">Cast information unavailable.</p>';
+    const trailerMarkup = trailers.length ? trailers.map(video => `
+        <a class="movie-trailer-card" href="https://www.youtube.com/watch?v=${encodeURIComponent(video.key)}" target="_blank" rel="noopener noreferrer">
+            <div class="movie-trailer-thumb">
+                <img src="https://img.youtube.com/vi/${encodeURIComponent(video.key)}/hqdefault.jpg" alt="" loading="lazy">
+                <span class="movie-trailer-play"><i class="fas fa-play"></i></span>
             </div>
+            <strong>${escHtml(video.name || 'Official Trailer')}</strong>
+            <span>${escHtml(video.type || 'Video')}</span>
+        </a>`).join('') : '<p class="movie-muted">No trailers are listed for this title.</p>';
+    const relatedMarkup = recommendations.length ? recommendations.map(item => `
+        <button class="movie-related-card" type="button" data-related-movie="${item.id}" title="Open ${escHtml(item.title || 'movie')}">
+            <img src="${posterImage(item.poster_path)}" alt="${escHtml(item.title || 'Movie poster')}" loading="lazy" onerror="this.src='${PLACEHOLDER}'">
+            <span>${escHtml(item.title || 'Untitled')}</span>
+        </button>`).join('') : '<p class="movie-muted">No similar movies are available yet.</p>';
+    const directorText = directors.map(p => p.name).join(', ') || 'Not available';
+    const writerText = writers.map(p => p.name).join(', ') || 'Not available';
+    const genreText = genres.join(' • ') || 'Genre unavailable';
+
+    return `
+        <section class="movie-detail-hero" style="${backdrop ? `background-image:url('${backdrop}')` : ''}">
+            <div class="movie-detail-hero-shade"></div>
+            <div class="movie-detail-hero-content">
+                <div class="movie-detail-kicker">CINEHUB • MOVIE DETAILS</div>
+                <h1>${escHtml(title)}</h1>
+                <div class="movie-detail-genres">${escHtml(genreText)}</div>
+                <div class="movie-detail-meta">
+                    <span>${escHtml(year)}</span>
+                    <span>${escHtml(runtime)}</span>
+                    ${certification ? `<span class="movie-certification">${escHtml(certification)}</span>` : ''}
+                    ${rating ? `<span class="movie-rating"><i class="fas fa-star"></i> ${rating.toFixed(1)} <small>/ 10</small></span>` : ''}
+                    ${voteCount ? `<span>${voteCount.toLocaleString()} votes</span>` : ''}
+                </div>
+                <div class="movie-detail-actions">
+                    <button class="movie-detail-play" type="button" data-movie-detail-play><i class="fas fa-play"></i> Play</button>
+                    <button class="movie-detail-watchlist" type="button" onclick="toggleWatchlist(${Number(movie.id)}, 'movie', currentItem)"><i class="fas fa-bookmark"></i> Watchlist</button>
+                </div>
+                <p class="movie-detail-overview">${escHtml(movie.overview || 'No overview is available for this movie.')}</p>
+            </div>
+        </section>
+
+        <div class="movie-detail-body">
+            <section class="movie-detail-section">
+                <div class="movie-detail-section-heading"><h2>Production</h2></div>
+                <div class="movie-production-list">${companyMarkup}</div>
+            </section>
+
+            <section class="movie-detail-section">
+                <div class="movie-detail-section-heading"><h2>Cast</h2></div>
+                <div class="movie-cast-list">${castMarkup}</div>
+            </section>
+
+            <section class="movie-detail-section">
+                <div class="movie-detail-section-heading"><h2>Trailers</h2></div>
+                <div class="movie-trailer-list">${trailerMarkup}</div>
+            </section>
+
+            <section class="movie-detail-section movie-facts-section">
+                <div class="movie-detail-section-heading"><h2>Movie Details</h2></div>
+                <dl class="movie-facts">
+                    <div><dt>Status</dt><dd>${escHtml(movie.status || 'Not available')}</dd></div>
+                    <div><dt>Release Info</dt><dd>${escHtml(releaseDate)}</dd></div>
+                    <div><dt>Runtime</dt><dd>${escHtml(runtime)}</dd></div>
+                    <div><dt>Director</dt><dd>${escHtml(directorText)}</dd></div>
+                    <div><dt>Writer</dt><dd>${escHtml(writerText)}</dd></div>
+                    <div><dt>Original Language</dt><dd>${escHtml((movie.original_language || 'N/A').toUpperCase())}</dd></div>
+                    <div><dt>Budget</dt><dd>${money(movie.budget)}</dd></div>
+                    <div><dt>Revenue</dt><dd>${money(movie.revenue)}</dd></div>
+                </dl>
+            </section>
+
+            <section class="movie-detail-section">
+                <div class="movie-detail-section-heading"><h2>More Like This</h2></div>
+                <div class="movie-related-list">${relatedMarkup}</div>
+            </section>
         </div>
     `;
 }
@@ -2386,10 +2494,30 @@ function closeModal(modal) {
     document.body.style.overflow = '';
 }
 
-function closeStreamingModal() {
+function openStreamingModal() {
+    if (!history.state?.cinehubStreamingModal) {
+        history.pushState({ ...(history.state || {}), cinehubStreamingModal: true }, '');
+    }
+    openModal(streamingModal);
+}
+
+function closeStreamingModal(fromHistory = false) {
+    const shouldRestoreHistory = !fromHistory && history.state?.cinehubStreamingModal;
     closeModal(streamingModal);
     stopStreaming();
+    if (shouldRestoreHistory) history.back();
 }
+
+window.addEventListener('popstate', () => {
+    if (streamingModal.style.display === 'flex') closeStreamingModal(true);
+});
+
+document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && streamingModal.style.display === 'flex') {
+        event.preventDefault();
+        closeStreamingModal();
+    }
+});
 
 window.stopStreaming = function() {
     playerWrap.style.display = 'none';
