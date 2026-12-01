@@ -16,14 +16,14 @@ const PLACEHOLDER_AC = 'https://placehold.co/185x278/141417/555?text=No+Photo';
 // Text-only labels; `id` matches TMDB's with_watch_providers provider ID.
 const WATCH_REGION = 'US';
 const STREAMING_PLATFORMS = [
-    { id: '8',    label: 'Netflix' },
-    { id: '337',  label: 'Disney+' },
-    { id: '9',    label: 'Prime Video' },
-    { id: '1899', label: 'Max' },
-    { id: '350',  label: 'Apple TV+' },
-    { id: '15',   label: 'Hulu' },
-    { id: '386',  label: 'Peacock' },
-    { id: '283',  label: 'Crunchyroll' },
+    { id: '8',    label: 'Netflix',       mark: 'N' },
+    { id: '337',  label: 'Disney+',       mark: 'D+' },
+    { id: '9',    label: 'Prime Video',   mark: 'prime' },
+    { id: '1899', label: 'Max',           mark: 'MAX' },
+    { id: '350',  label: 'Apple TV+',     mark: 'tv+' },
+    { id: '15',   label: 'Hulu',          mark: 'hulu' },
+    { id: '386',  label: 'Peacock',       mark: 'P' },
+    { id: '283',  label: 'Crunchyroll',   mark: 'CR' },
 ];
 const PLATFORM_STORAGE_KEY = 'ch_platform'; // remembers the last selected platform id
 
@@ -134,6 +134,7 @@ const movieRating     = $('movie-rating');
 const movieLanguage   = $('movie-language');
 const movieAgeRating  = $('movie-age-rating');
 const platformMenuFilters = $('platform-menu-filters');
+const desktopPlatformFilters = $('desktop-platform-filters');
 
 // TV elements
 const tvGrid          = $('tv-grid');
@@ -1158,24 +1159,40 @@ async function fetchTVDiscover(more = false) {
 // Extends the existing filter system: reuses fetchMoviesDiscover/fetchTVDiscover,
 // the filters-bar UI language, and hideBackBtn/resetSearchInput helpers.
 function renderPlatformFilters() {
-    if (!platformMenuFilters) return;
-    platformMenuFilters.innerHTML = '';
-    const frag = document.createDocumentFragment();
-    STREAMING_PLATFORMS.forEach(p => {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'platform-btn';
-        btn.textContent = p.label;
-        btn.dataset.platform = p.id;
-        btn.addEventListener('click', () => selectStreamingPlatform(p.id));
-        frag.appendChild(btn);
+    const containers = [platformMenuFilters, desktopPlatformFilters].filter(Boolean);
+    if (!containers.length) return;
+    containers.forEach(container => {
+        container.innerHTML = '';
+        const frag = document.createDocumentFragment();
+        STREAMING_PLATFORMS.forEach(p => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'platform-btn';
+            btn.dataset.platform = p.id;
+            btn.setAttribute('aria-label', p.label);
+            btn.title = p.label;
+            const logo = document.createElement('span');
+            logo.className = 'platform-logo';
+            logo.setAttribute('aria-hidden', 'true');
+            logo.textContent = p.mark;
+            const label = document.createElement('span');
+            label.className = 'platform-label';
+            label.textContent = p.label;
+            btn.append(logo, label);
+            btn.addEventListener('click', () => selectStreamingPlatform(p.id));
+            frag.appendChild(btn);
+        });
+        container.appendChild(frag);
     });
-    platformMenuFilters.appendChild(frag);
 }
 
 function updatePlatformButtonsUI(id) {
-    platformMenuFilters?.querySelectorAll('.platform-btn').forEach(btn => {
-        btn.classList.toggle('active', btn.dataset.platform === (id || ''));
+    [platformMenuFilters, desktopPlatformFilters].forEach(container => {
+        container?.querySelectorAll('.platform-btn').forEach(btn => {
+            const active = btn.dataset.platform === (id || '');
+            btn.classList.toggle('active', active);
+            btn.setAttribute('aria-pressed', String(active));
+        });
     });
 }
 
