@@ -577,6 +577,13 @@ function setupListeners() {
         const relatedTV = event.target.closest('[data-related-tv]');
         if (relatedTV) window.openTVEpisodes(Number(relatedTV.dataset.relatedTv));
 
+        const postersToggle = event.target.closest('[data-tv-posters-toggle]');
+        if (postersToggle) {
+            const seasonList = streamingInfo.querySelector('.tv-season-tabs');
+            const posterMode = seasonList?.classList.toggle('tv-season-poster-mode');
+            postersToggle.textContent = posterMode ? 'Posters' : 'List';
+        }
+
         const more = event.target.closest('[data-tv-overview-more]');
         if (more) {
             const overview = streamingInfo.querySelector('.tv-detail-overview');
@@ -1425,10 +1432,20 @@ window.openTVEpisodes = async function(showId) {
         const saved = continueWatching.find(x => x.id == showId && x.type === 'tv');
         const seasonNumber = seasons.find(s => s.season_number === saved?.season)?.season_number || seasons[0]?.season_number || 1;
         const seasonData = await api(`tv/${showId}/season/${seasonNumber}`);
+        const initialEpisode = seasonData.episodes?.find(ep => ep.episode_number === (saved?.season === seasonNumber ? saved.episode : 1))
+            || seasonData.episodes?.[0] || null;
         currentItem = { ...show, media_type:'tv', imdb_id:imdb, showId, season:seasonNumber,
-            episode:1, totalEpisodes:seasonData.episodes?.length || 0, progress:saved?.progress || 0,
-            lastSource:saved?.lastSource || null, runtimeMin:show.episode_run_time?.[0] || null };
+            episode:initialEpisode?.episode_number || 1, totalEpisodes:seasonData.episodes?.length || 0,
+            progress:saved?.progress || 0, lastSource:saved?.lastSource || null,
+            runtimeMin:initialEpisode?.runtime || show.episode_run_time?.[0] || null };
         streamingInfo.innerHTML = buildTVDetails(show, seasonData.episodes || [], seasonNumber);
+        if (imdb && initialEpisode) {
+            renderSources(imdb, 'tv', seasonNumber, initialEpisode.episode_number, saved?.lastSource || null);
+            const resumeSeconds = (saved?.progress && currentItem.runtimeMin)
+                ? (saved.progress / 100) * currentItem.runtimeMin * 60 : 0;
+            renderDirectSources({ imdbId:imdb, tmdbId:show.id, type:'tv',
+                season:seasonNumber, episode:initialEpisode.episode_number }, resumeSeconds);
+        }
         if (!imdb) {
             directSourcesGrid.innerHTML = '<div class="sources-empty-msg">Streaming sources are unavailable because this series has no IMDb ID.</div>';
             directSourceCountBadge.textContent = 'Unavailable';
@@ -1538,9 +1555,16 @@ window.playEpisode = async function(showId, imdb, season, episode, savedSource =
 
 async function loadEpisode(showId, imdb, season, episode, savedSource = null) {
     stopStreaming();
-    // Skeleton first so switching episodes feels instant even while the
-    // next episode's data is still being fetched.
-    streamingInfo.innerHTML = renderStreamingSkeleton();
+    // Keep the season/episode browser visible while a selected episode loads.
+    // Movies and legacy TV entry points still use the standard loading skeleton.
+    const keepTVDetails = currentItem?.media_type === 'tv' && currentItem?.id == showId &&
+        !!streamingInfo.querySelector('.tv-detail-page');
+    if (keepTVDetails) {
+        const selectedLabel = streamingInfo.querySelector('.tv-selected-episode');
+        if (selectedLabel) selectedLabel.textContent = `Loading S${season} E${episode}…`;
+    } else {
+        streamingInfo.innerHTML = renderStreamingSkeleton();
+    }
     sourcesGrid.innerHTML = '';
     directSourcesGrid.innerHTML = '';
     directSourcesEmpty.style.display = 'none';
@@ -1563,6 +1587,8 @@ async function loadEpisode(showId, imdb, season, episode, savedSource = null) {
         };
 
         currentEpLabel.textContent = `S${season} • E${episode} • ${ep.name || ''}`;
+        const selectedTVLabel = streamingInfo.querySelector('.tv-selected-episode');
+        if (selectedTVLabel) selectedTVLabel.textContent = `Selected: S${season} E${episode} • ${ep.name || ''}`;
         prevEpBtn.disabled = episode <= 1;
         nextEpBtn.disabled = episode >= totalEps;
         episodeNavBar.style.display = 'flex';
@@ -1726,7 +1752,10 @@ function buildTVDetails(show, episodes = [], activeSeason = 1) {
     }).join('') : '<p class="movie-muted">Cast information unavailable.</p>';
     const trailerHtml = trailers.length ? trailers.map(v => `<a class="movie-trailer-card" href="https://www.youtube.com/watch?v=${encodeURIComponent(v.key)}" target="_blank" rel="noopener noreferrer"><div class="movie-trailer-thumb"><img src="https://img.youtube.com/vi/${encodeURIComponent(v.key)}/hqdefault.jpg" alt="" loading="lazy"><span class="movie-trailer-play"><i class="fas fa-play"></i></span></div><strong>${escHtml(v.name || 'Official Trailer')}</strong><span>${escHtml(v.type || 'Video')}</span></a>`).join('') : '<p class="movie-muted">No trailers are listed for this series.</p>';
     const relatedHtml = recommendations.length ? recommendations.map(item => `<button class="movie-related-card" type="button" data-related-tv="${item.id}"><img src="${posterImg(item.poster_path)}" alt="${escHtml(item.name || 'Series poster')}" loading="lazy" onerror="this.src='${PLACEHOLDER}'"><span>${escHtml(item.name || 'Untitled')}</span></button>`).join('') : '<p class="movie-muted">No similar series are available yet.</p>';
-    const seasonTabs = seasons.map(s => `<button type="button" class="tv-season-tab ${s.season_number === activeSeason ? 'active' : ''}" data-tv-season="${s.season_number}">${escHtml(s.name || `Season ${s.season_number}`)}</button>`).join('');
+    const seasonTabs = seasons.map(s => `<button type="button" class="tv-season-poster-card ${s.season_number === activeSeason ? 'active' : ''}" data-tv-season="${s.season_number}" aria-label="Open ${escHtml(s.name || `Season ${s.season_number}`)}">
+        <span class="tv-season-poster"><img src="${s.poster_path ? IMG+'w342'+s.poster_path : (show.poster_path ? IMG+'w342'+show.poster_path : PLACEHOLDER)}" alt="" loading="lazy" onerror="this.src='${PLACEHOLDER}'"><span class="tv-season-poster-shade"></span><span class="tv-season-poster-number">SEASON ${s.season_number}</span></span>
+        <strong>${escHtml(s.name || `Season ${s.season_number}`)}</strong>
+    </button>`).join('');
     const episodeHtml = episodes.length ? episodes.map(ep => `<button type="button" class="tv-episode-card" data-tv-episode="${ep.episode_number}" data-tv-season-number="${activeSeason}">
         <div class="tv-episode-still"><img src="${ep.still_path ? IMG+'w300'+ep.still_path : PLACEHOLDER_EP}" alt="" loading="lazy" onerror="this.src='${PLACEHOLDER_EP}'"><span class="tv-episode-number">S${activeSeason} E${ep.episode_number}</span><span class="tv-episode-play"><i class="fas fa-play"></i></span></div>
         <div class="tv-episode-copy"><strong>${escHtml(ep.name || `Episode ${ep.episode_number}`)}</strong><p>${escHtml(ep.overview || 'Episode description unavailable.')}</p><small>${ep.runtime || runtime ? `${ep.runtime || runtime}m` : ''}${ep.air_date ? ` • ${escHtml(ep.air_date)}` : ''}</small></div>
@@ -1750,11 +1779,15 @@ function buildTVDetails(show, episodes = [], activeSeason = 1) {
         </div>
       </section>
       <div class="movie-detail-body tv-detail-body">
+        <div class="tv-series-title-row"><h2>${escHtml(show.name || 'Untitled Series')}</h2><div><span>${escHtml(year)}</span><span>${escHtml(endYear || (show.status === 'Ended' ? year : ''))}</span></div></div>
         <section class="movie-detail-section"><div class="movie-detail-section-heading"><h2>Networks</h2></div><div class="movie-production-list">${networkHtml}</div></section>
         <section class="movie-detail-section"><div class="movie-detail-section-heading"><h2>Cast</h2></div><div class="movie-cast-list">${castHtml}</div></section>
         <section class="movie-detail-section"><div class="movie-detail-section-heading"><h2>Trailers</h2></div><div class="movie-trailer-list">${trailerHtml}</div></section>
-        <section class="movie-detail-section tv-seasons-section"><div class="movie-detail-section-heading"><h2>Seasons</h2><span class="tv-season-count">${seasons.length} ${seasons.length === 1 ? 'season' : 'seasons'}</span></div>
-          <div class="tv-season-tabs">${seasonTabs}</div><div class="tv-season-heading"><h3>${escHtml(firstSeason?.name || `Season ${activeSeason}`)}</h3><span>${firstSeason?.episode_count || episodes.length} episodes</span></div><div class="tv-episodes-list" data-tv-episodes-list>${episodeHtml}</div>
+        <section class="movie-detail-section tv-seasons-section">
+          <div class="tv-series-heading"><div><h2>Seasons</h2><span class="tv-season-count">${seasons.length} ${seasons.length === 1 ? 'season' : 'seasons'}</span></div><button type="button" class="tv-posters-toggle" data-tv-posters-toggle>Posters</button></div>
+          <div class="tv-season-tabs tv-season-poster-mode">${seasonTabs}</div>
+          <div class="tv-season-heading"><h3>${escHtml(firstSeason?.name || `Season ${activeSeason}`)}</h3><span>${firstSeason?.episode_count || episodes.length} episodes</span></div>
+          <div class="tv-episodes-list" data-tv-episodes-list>${episodeHtml}</div>
         </section>
         <section class="movie-detail-section"><div class="movie-detail-section-heading"><h2>Show Details</h2></div><dl class="movie-facts">
           <div><dt>Status</dt><dd>${escHtml(show.status || 'Not available')}</dd></div><div><dt>Release Info</dt><dd>${escHtml(show.first_air_date || 'Not available')}${show.last_air_date ? ` – ${escHtml(show.last_air_date)}` : ''}</dd></div>
