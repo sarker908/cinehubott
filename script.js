@@ -1776,6 +1776,8 @@ function buildMovieDetails(movie) {
                 </div>
                 <p class="movie-detail-overview">${escHtml(movie.overview || 'No overview is available for this movie.')}</p>
                 <section class="watch-provider-section"><div class="watch-provider-heading"><h3>Where to Watch</h3><span>Streaming services</span></div><div class="watch-provider-content" data-watch-provider-content><p class="watch-provider-empty">Checking streaming availability…</p></div></section>
+          <div class="title-streaming-options" data-title-streaming-options></div>
+                <div class="title-streaming-options" data-title-streaming-options></div>
             </div>
         </section>
 
