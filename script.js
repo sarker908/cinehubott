@@ -145,6 +145,9 @@ const tvSearchType    = $('tv-search-type');
 const tvSuggEl        = $('tv-suggestions');
 const navSearchBtn    = $('search-nav-btn');
 const navSearchBtnM   = $('search-nav-btn-m');
+const mobileSearchBtn = $('mobile-search-btn');
+const mobileMenuBtn = $('mobile-menu-btn');
+const mobileDrawer = $('mobile-drawer');
 const navSearchPanel  = $('nav-search-panel');
 const navSearchInput  = $('nav-search-input');
 const navSearchClear  = $('nav-search-clear');
@@ -504,6 +507,8 @@ function setupListeners() {
         navSearchPanel.setAttribute('aria-hidden', String(!opening));
         navSearchBtn?.classList.toggle('active', opening);
         navSearchBtn?.setAttribute('aria-expanded', String(opening));
+        mobileSearchBtn?.classList.toggle('active', opening);
+        mobileSearchBtn?.setAttribute('aria-expanded', String(opening));
         if (opening && focus) setTimeout(() => navSearchInput.focus(), 0);
         if (!opening) {
             navSearchInput.value = '';
@@ -516,6 +521,36 @@ function setupListeners() {
     };
     navSearchBtn?.addEventListener('click', () => toggleNavSearch());
     navSearchBtnM?.addEventListener('click', () => toggleNavSearch());
+    mobileSearchBtn?.addEventListener('click', () => toggleNavSearch());
+
+    // Mobile drawer: toggle it from the persistent hamburger control.
+    mobileMenuBtn?.addEventListener('click', () => {
+        const opening = !mobileDrawer?.classList.contains('open');
+        mobileDrawer?.classList.toggle('open', opening);
+        mobileMenuBtn.classList.toggle('open', opening);
+        mobileMenuBtn.setAttribute('aria-expanded', String(opening));
+        mobileMenuBtn.setAttribute('aria-label', opening ? 'Close menu' : 'Open menu');
+        if (opening) {
+            navSearchPanel.classList.remove('open');
+            navSearchPanel.setAttribute('aria-hidden', 'true');
+            mobileSearchBtn?.classList.remove('active');
+            mobileSearchBtn?.setAttribute('aria-expanded', 'false');
+            navSearchBtn?.classList.remove('active');
+            navSearchBtn?.setAttribute('aria-expanded', 'false');
+            mobileSearchBtn?.classList.remove('active');
+            mobileSearchBtn?.setAttribute('aria-expanded', 'false');
+        }
+    });
+
+    // Close the drawer after choosing any drawer destination.
+    mobileDrawer?.addEventListener('click', event => {
+        if (event.target.closest('.nav-btn')) {
+            mobileDrawer.classList.remove('open');
+            mobileMenuBtn?.classList.remove('open');
+            mobileMenuBtn?.setAttribute('aria-expanded', 'false');
+            mobileMenuBtn?.setAttribute('aria-label', 'Open menu');
+        }
+    });
     navSearchClose?.addEventListener('click', () => toggleNavSearch(false));
     navSearchClear?.addEventListener('click', () => {
         navSearchInput.value = '';
