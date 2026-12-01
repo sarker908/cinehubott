@@ -607,6 +607,7 @@ function setupListeners() {
                 currentItem.season = seasonNumber;
                 currentItem.episode = 1;
                 currentItem.totalEpisodes = seasonData.episodes?.length || 0;
+                parkTitleStreamingOptions();
                 streamingInfo.innerHTML = buildTVDetails(currentItem, seasonData.episodes || [], seasonNumber);
                 mountTitleStreamingOptions();
             } catch(err) {
@@ -621,7 +622,7 @@ function setupListeners() {
             const episodeNumber = Number(episodeCard?.dataset.tvEpisode || 1);
             if (!currentItem.imdb_id) { notify('Streaming ID is unavailable for this series', 'warning'); return; }
             await loadEpisode(currentItem.showId || currentItem.id, currentItem.imdb_id, seasonNumber, episodeNumber, currentItem.lastSource);
-            episodeNavBar.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            streamingInfo.querySelector('.title-streaming-options')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
     });
 
@@ -1402,6 +1403,7 @@ function resetPlaybackForNewTitle() {
     closePlaybackLayerVisualOnly();
     episodeNavBar.style.display = 'none';
     currentItem = null;
+    parkTitleStreamingOptions();
     sourcesGrid.innerHTML = '';
     directSourcesGrid.innerHTML = '';
     directSourcesEmpty.style.display = 'none';
@@ -1413,13 +1415,22 @@ function closePlaybackLayerVisualOnly() {
     playbackLayer?.setAttribute('aria-hidden', 'true');
     document.body.classList.remove('cinehub-playing');
 }
+function parkTitleStreamingOptions() {
+    const parking = $('source-options-parking');
+    const direct = $('direct-sources-section');
+    const embedded = $('embedded-sources-section');
+    if (parking) {
+        if (direct) { parking.appendChild(direct); direct.hidden = true; }
+        if (embedded) { parking.appendChild(embedded); embedded.hidden = true; }
+    }
+}
 function mountTitleStreamingOptions() {
     const target = streamingInfo.querySelector('[data-title-streaming-options]');
     if (!target) return;
     const direct = $('direct-sources-section');
     const embedded = $('embedded-sources-section');
-    if (direct) target.appendChild(direct);
-    if (embedded) target.appendChild(embedded);
+    if (direct) { target.appendChild(direct); direct.hidden = false; }
+    if (embedded) { target.appendChild(embedded); embedded.hidden = false; }
 }
 function renderWatchProviderMarkup(regionData, regionCode) {
     if (!regionData) return '<p class="watch-provider-empty">No streaming services are currently listed for this title in your region.</p>';
@@ -1627,7 +1638,8 @@ window.playEpisode = async function(showId, imdb, season, episode, savedSource =
 async function loadEpisode(showId, imdb, season, episode, savedSource = null) {
     const requestId = ++activeEpisodeRequest;
     stopStreaming();
-    openPlaybackLayer();
+    // Selecting an episode updates its source options under the description.
+    // The player layer opens only after the user chooses a source.
     // Keep the season/episode browser visible while a selected episode loads.
     // Movies and legacy TV entry points still use the standard loading skeleton.
     const keepTVDetails = currentItem?.media_type === 'tv' && currentItem?.id == showId &&
