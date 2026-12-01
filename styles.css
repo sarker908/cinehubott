@@ -4533,3 +4533,43 @@ html { overflow-x: hidden; }
  .tv-selected-episode { width:calc(100% - 36px); }
 }
 
+
+/* Nested playback layer: title details remain mounted underneath. */
+.streaming-box { position:relative; isolation:isolate; }
+.playback-layer { position:absolute; inset:0; z-index:80; display:flex; flex-direction:column; gap:16px; padding:clamp(18px,3vw,34px); overflow-y:auto; background:rgba(7,8,12,.985); opacity:0; visibility:hidden; pointer-events:none; transform:translateY(10px); transition:opacity .22s ease,transform .28s ease,visibility .22s; }
+.playback-layer.is-open { opacity:1; visibility:visible; pointer-events:auto; transform:translateY(0); }
+.playback-layer-header { display:flex; align-items:center; gap:16px; min-height:42px; }
+.playback-layer-header > span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#f4f4f6; font-size:15px; font-weight:650; }
+.playback-back-btn,.playback-close-btn { display:inline-flex; align-items:center; justify-content:center; gap:9px; border:1px solid rgba(255,255,255,.14); border-radius:10px; background:rgba(255,255,255,.055); color:#f4f4f6; padding:10px 14px; cursor:pointer; font:600 13px 'DM Sans',sans-serif; }
+.playback-close-btn { width:40px; height:40px; padding:0; font-size:16px; }
+.playback-back-btn:hover,.playback-close-btn:hover { border-color:rgba(237,41,72,.6); background:rgba(237,41,72,.12); }
+.playback-layer .episode-nav-bar { order:0; margin:0; }
+.playback-layer #direct-player-wrap,.playback-layer #player-wrap { order:1; width:100%; }
+.playback-layer .player-iframe-wrap iframe,.playback-layer .player-facade { height:min(68vh,720px); min-height:300px; }
+.playback-layer #direct-player-container { min-height:300px; }
+.playback-layer .sources-section { order:2; }
+.title-streaming-options { margin-top:22px; padding:18px; border:1px solid rgba(255,255,255,.09); border-radius:16px; background:rgba(255,255,255,.025); }
+.title-streaming-options .sources-section { margin:0 0 18px; }
+.title-streaming-options .sources-section:last-child { margin-bottom:0; }
+.title-streaming-options .sources-header h3 { font-size:15px; }
+.title-streaming-options .sources-subtext { margin:0 0 12px; color:var(--text-muted); font-size:12px; }
+.source-recommendation-note { grid-column:1/-1; margin:0 0 4px; color:#d8bd79; font-size:12px; }
+.watch-provider-section { margin-top:20px; padding:17px 0 2px; border-top:1px solid rgba(255,255,255,.12); }
+.watch-provider-heading { display:flex; align-items:baseline; gap:12px; margin-bottom:12px; }
+.watch-provider-heading h3 { margin:0; color:var(--text); font:650 16px 'DM Sans',sans-serif; }
+.watch-provider-heading span,.watch-provider-region { color:var(--text-muted); font-size:11px; }
+.watch-provider-group { margin:0 0 13px; }
+.watch-provider-group h4 { margin:0 0 8px; color:var(--text-muted); font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:.06em; }
+.watch-provider-list { display:flex; flex-wrap:wrap; gap:9px; }
+.watch-provider-card { display:flex; align-items:center; gap:8px; min-height:46px; padding:6px 11px 6px 7px; border:1px solid var(--border); border-radius:10px; background:var(--surface2); color:var(--text); text-decoration:none; font-size:12px; font-weight:600; transition:border-color .2s ease,transform .2s ease; }
+.watch-provider-card:hover { border-color:rgba(237,41,72,.5); transform:translateY(-2px); }
+.watch-provider-card img { width:32px; height:32px; border-radius:7px; object-fit:cover; }
+.watch-provider-empty { color:var(--text-muted); font-size:12px; margin:0; }
+.watch-provider-region { margin:8px 0 0; }
+@media(max-width:700px) {
+ .playback-layer { padding:14px; gap:12px; }
+ .playback-layer-header { gap:8px; }
+ .playback-back-btn { padding:9px 10px; font-size:12px; }
+ .playback-layer .player-iframe-wrap iframe,.playback-layer .player-facade { height:52vh; min-height:230px; }
+ .title-streaming-options { padding:13px; margin-top:16px; }
+}
