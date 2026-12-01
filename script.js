@@ -1636,6 +1636,7 @@ window.playEpisode = async function(showId, imdb, season, episode, savedSource =
 };
 
 async function loadEpisode(showId, imdb, season, episode, savedSource = null) {
+    const wasPlaybackOpen = !!playbackLayer?.classList.contains('is-open');
     const requestId = ++activeEpisodeRequest;
     stopStreaming();
     // Selecting an episode updates its source options under the description.
@@ -1691,6 +1692,12 @@ async function loadEpisode(showId, imdb, season, episode, savedSource = null) {
         const resumeSeconds = (saved?.progress && epRuntime) ? (saved.progress / 100) * epRuntime * 60 : 0;
         // update-in-place, don't reload the whole website / bounce back to details (rule #16)
         renderDirectSources({ imdbId: imdb, tmdbId: showId, type: 'tv', season, episode }, resumeSeconds);
+        // If the viewer changed episodes from inside the player, return to
+        // the detail page so they can choose a fresh source for this episode.
+        if (wasPlaybackOpen) {
+            closePlaybackLayerVisualOnly();
+            episodeNavBar.style.display = 'none';
+        }
     } catch(err) { if (requestId !== activeEpisodeRequest) return; console.error(err); notify('Failed to load episode', 'error'); closePlaybackLayer(); }
 }
 
@@ -2044,9 +2051,9 @@ function loadDirectStreams(streams, startIndex, resumeSeconds) {
 
 function playSource(source, tmdbId) {
     if (!currentItem) return;
-    openPlaybackLayer();
     const url = source.getUrl(currentItem.imdb_id, currentItem.media_type, currentItem.season, currentItem.episode, tmdbId || currentItem.id);
     if (!url) { notify(`${source.name} unavailable for this title`, 'warning'); return; }
+    openPlaybackLayer();
 
     // Switching into EMBEDDED mode — destroy the direct player first so
     // only one player is ever active at a time (rule #14).
