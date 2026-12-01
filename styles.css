@@ -3855,3 +3855,10 @@ html { overflow-x: hidden; }
     border-right: 0;
   }
 }
+
+
+/* FIX: keep the drawer in the layout on desktop so its open state can display. */
+.mobile-drawer {
+  display: flex !important;
+  visibility: visible;
+}
