@@ -1790,8 +1790,9 @@ function buildTVDetails(show, episodes = [], activeSeason = 1) {
           <div class="tv-episodes-list" data-tv-episodes-list>${episodeHtml}</div>
         </section>
         <section class="movie-detail-section"><div class="movie-detail-section-heading"><h2>Show Details</h2></div><dl class="movie-facts">
-          <div><dt>Status</dt><dd>${escHtml(show.status || 'Not available')}</dd></div><div><dt>Release Info</dt><dd>${escHtml(show.first_air_date || 'Not available')}${show.last_air_date ? ` – ${escHtml(show.last_air_date)}` : ''}</dd></div>
+          <div><dt>Status</dt><dd>${escHtml(show.status || 'Not available')}</dd></div><div><dt>Release Info</dt><dd>${escHtml(yearLabel)}</dd></div>
           <div><dt>Certification</dt><dd>${escHtml(cert || 'Not available')}</dd></div><div><dt>Origin Country</dt><dd>${escHtml((show.origin_country || []).join(', ') || 'Not available')}</dd></div>
+          <div><dt>Original Language</dt><dd>${escHtml((show.original_language || '').toUpperCase() || 'Not available')}</dd></div>
           <div><dt>Creators</dt><dd>${escHtml(creators.join(', ') || 'Not available')}</dd></div><div><dt>Episode Runtime</dt><dd>${runtime ? `${runtime} min` : 'Not available'}</dd></div>
           <div><dt>Seasons</dt><dd>${show.number_of_seasons || seasons.length}</dd></div><div><dt>Total Episodes</dt><dd>${show.number_of_episodes || 'Not available'}</dd></div>
         </dl></section>
