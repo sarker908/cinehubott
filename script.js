@@ -2494,6 +2494,8 @@ function closeModal(modal) {
     document.body.style.overflow = '';
 }
 
+let streamingHistoryClosePending = false;
+
 function openStreamingModal() {
     if (!history.state?.cinehubStreamingModal) {
         history.pushState({ ...(history.state || {}), cinehubStreamingModal: true }, '');
@@ -2507,10 +2509,17 @@ function closeStreamingModal(fromHistory = false) {
     const shouldRestoreHistory = !fromHistory && history.state?.cinehubStreamingModal;
     closeModal(streamingModal);
     stopStreaming();
-    if (shouldRestoreHistory) history.back();
+    if (shouldRestoreHistory) {
+        streamingHistoryClosePending = true;
+        history.back();
+    }
 }
 
 window.addEventListener('popstate', () => {
+    if (streamingHistoryClosePending) {
+        streamingHistoryClosePending = false;
+        return;
+    }
     if (streamingModal.style.display === 'flex') closeStreamingModal(true);
 });
 
