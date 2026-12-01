@@ -205,6 +205,8 @@ const directActiveSourceName = $('direct-active-source-name');
 const devDiagToggle          = $('dev-diag-toggle');
 const diagnosticsPanel       = $('diagnostics-panel');
 let directPlayer = null; // CineHubPlayer instance, created lazily
+let activePlaybackMode = null; // 'direct' or 'embedded'
+let activeEmbeddedSource = null; // source selected by the viewer
 
 // ── STATE ────────────────────────────────────────────
 let moviePage = 1, movieTotalPages = 1, movieResults = [], movieQuery = '', movieFilters = {}, currentMovieEndpoint = 'movie/now_playing';
@@ -1411,6 +1413,8 @@ function openPlaybackLayer() {
     document.body.classList.add('cinehub-playing');
 }
 function closePlaybackLayer() {
+    activePlaybackMode = null;
+    activeEmbeddedSource = null;
     activeEpisodeRequest++;
     stopStreaming();
     playbackLayer?.classList.remove('is-open');
@@ -1419,6 +1423,8 @@ function closePlaybackLayer() {
     episodeNavBar.style.display = 'none';
 }
 function resetPlaybackForNewTitle() {
+    activePlaybackMode = null;
+    activeEmbeddedSource = null;
     activeEpisodeRequest++;
     activeSeasonRequest++;
     directSourceRequestId++;
@@ -1662,6 +1668,8 @@ window.playEpisode = async function(showId, imdb, season, episode, savedSource =
 
 async function loadEpisode(showId, imdb, season, episode, savedSource = null) {
     const wasPlaybackOpen = !!playbackLayer?.classList.contains('is-open');
+    const previousPlaybackMode = activePlaybackMode;
+    const previousEmbeddedSource = activeEmbeddedSource;
     const requestId = ++activeEpisodeRequest;
     stopStreaming();
     // Selecting an episode updates its source options under the description.
@@ -1716,12 +1724,22 @@ async function loadEpisode(showId, imdb, season, episode, savedSource = null) {
         const epRuntime = ep.runtime || show.episode_run_time?.[0] || null;
         const resumeSeconds = (saved?.progress && epRuntime) ? (saved.progress / 100) * epRuntime * 60 : 0;
         // update-in-place, don't reload the whole website / bounce back to details (rule #16)
-        renderDirectSources({ imdbId: imdb, tmdbId: showId, type: 'tv', season, episode }, resumeSeconds);
-        // If the viewer changed episodes from inside the player, return to
-        // the detail page so they can choose a fresh source for this episode.
+        renderDirectSources(
+            { imdbId: imdb, tmdbId: showId, type: 'tv', season, episode },
+            resumeSeconds,
+            wasPlaybackOpen && previousPlaybackMode === 'direct'
+        );
+        // Keep the player layer open while moving between episodes.
+        // Reuse the selected embedded provider when possible.
         if (wasPlaybackOpen) {
-            closePlaybackLayerVisualOnly();
-            episodeNavBar.style.display = 'none';
+            openPlaybackLayer();
+            episodeNavBar.style.display = 'flex';
+            if (previousPlaybackMode === 'embedded' && previousEmbeddedSource) {
+                playSource(previousEmbeddedSource, showId);
+            } else if (previousPlaybackMode === 'direct') {
+                activePlaybackMode = 'direct';
+                activeEmbeddedSource = null;
+            }
         }
     } catch(err) { if (requestId !== activeEpisodeRequest) return; console.error(err); notify('Failed to load episode', 'error'); closePlaybackLayer(); }
 }
@@ -1976,7 +1994,7 @@ function renderSources(imdb, type, season, episode, lastSource) {
 // the next DIRECT stream (handled inside CineHubPlayer); if every direct
 // stream fails, playback simply stops and the embedded list below remains
 // available for the user to pick from manually.
-async function renderDirectSources(request, resumeSeconds) {
+async function renderDirectSources(request, resumeSeconds, autoPlay = false) {
     const sourceRequestId = ++directSourceRequestId;
     directSourcesGrid.innerHTML = '';
     directSourcesEmpty.style.display = 'none';
@@ -2009,6 +2027,10 @@ async function renderDirectSources(request, resumeSeconds) {
     }
 
     directSourceCountBadge.textContent = `${top.length} sources`;
+    if (autoPlay && top.length) {
+        loadDirectStreams(top, 0, resumeSeconds || 0);
+        return;
+    }
     top.forEach((stream, i) => {
         const card = document.createElement('div');
         card.className = 'source-card direct-card';
@@ -2033,6 +2055,8 @@ async function renderDirectSources(request, resumeSeconds) {
 
 function loadDirectStreams(streams, startIndex, resumeSeconds) {
     if (!streams.length) return;
+    activePlaybackMode = 'direct';
+    activeEmbeddedSource = null;
     openPlaybackLayer();
 
     // Switching into DIRECT mode — destroy any active embedded iframe
@@ -2078,6 +2102,8 @@ function loadDirectStreams(streams, startIndex, resumeSeconds) {
 
 function playSource(source, tmdbId) {
     if (!currentItem) return;
+    activePlaybackMode = 'embedded';
+    activeEmbeddedSource = source;
     const url = source.getUrl(currentItem.imdb_id, currentItem.media_type, currentItem.season, currentItem.episode, tmdbId || currentItem.id);
     if (!url) { notify(`${source.name} unavailable for this title`, 'warning'); return; }
     openPlaybackLayer();
