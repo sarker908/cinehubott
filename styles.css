@@ -4264,3 +4264,186 @@ html { overflow-x: hidden; }
   }
 }
 
+
+
+/* ═══════════════════════════════════════════════════════
+   FULL-SCREEN CINEMATIC MOVIE DETAILS
+   Keeps the existing streaming/player system below the details.
+═══════════════════════════════════════════════════════ */
+.streaming-modal { padding: 0; align-items: stretch; }
+.streaming-modal .modal-box.streaming-box {
+  width: 100%;
+  max-width: none;
+  height: 100vh;
+  height: 100dvh;
+  max-height: 100vh;
+  max-height: 100dvh;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: #08090c;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255,255,255,.22) transparent;
+}
+.streaming-modal .streaming-info {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
+}
+.streaming-modal .modal-close,
+.streaming-modal .modal-back {
+  position: fixed;
+  top: 22px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: rgba(8,9,12,.55);
+  border: 1px solid rgba(255,255,255,.2);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  z-index: 50;
+  font-size: 15px;
+}
+.streaming-modal .modal-close { right: 24px; }
+.streaming-modal .modal-back { left: 24px; cursor: pointer; }
+.streaming-modal .modal-close:hover,
+.streaming-modal .modal-back:hover { background: rgba(200,16,46,.9); color: #fff; }
+
+.movie-detail-hero {
+  min-height: min(760px, 76vh);
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  padding: 100px max(7vw, 48px) 58px;
+  background-color: #101116;
+  background-size: cover;
+  background-position: center 28%;
+  isolation: isolate;
+}
+.movie-detail-hero-shade {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(90deg, rgba(5,6,9,.96) 0%, rgba(5,6,9,.78) 34%, rgba(5,6,9,.24) 76%, rgba(5,6,9,.38) 100%),
+    linear-gradient(0deg, #08090c 0%, rgba(8,9,12,.12) 68%, rgba(8,9,12,.28) 100%);
+}
+.movie-detail-hero-content { width: min(100%, 1260px); margin: 0 auto; }
+.movie-detail-kicker {
+  color: #ef405c;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 2.4px;
+  margin-bottom: 14px;
+}
+.movie-detail-hero h1 {
+  color: #fff;
+  font-size: clamp(42px, 6vw, 82px);
+  line-height: .98;
+  letter-spacing: -.04em;
+  font-weight: 700;
+  max-width: 900px;
+  margin: 0 0 16px;
+}
+.movie-detail-genres { color: rgba(255,255,255,.72); font-size: 15px; margin-bottom: 18px; }
+.movie-detail-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 18px; color: rgba(255,255,255,.86); font-size: 14px; margin-bottom: 22px; }
+.movie-detail-meta > span + span { border-left: 1px solid rgba(255,255,255,.24); padding-left: 16px; }
+.movie-certification { border: 1px solid rgba(255,255,255,.45); border-radius: 5px; padding: 2px 7px; font-size: 12px; }
+.movie-rating { color: #f6c453; font-weight: 800; }
+.movie-rating small { color: rgba(255,255,255,.58); font-weight: 500; }
+.movie-detail-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; }
+.movie-detail-play,
+.movie-detail-watchlist {
+  min-height: 48px;
+  padding: 0 28px;
+  border-radius: 28px;
+  border: 0;
+  font: 600 14px 'DM Sans', sans-serif;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  transition: transform .2s ease, background .2s ease;
+}
+.movie-detail-play { background: #fff; color: #111; min-width: 180px; }
+.movie-detail-watchlist { background: rgba(255,255,255,.12); color: #fff; border: 1px solid rgba(255,255,255,.2); }
+.movie-detail-play:hover, .movie-detail-watchlist:hover { transform: translateY(-2px); }
+.movie-detail-overview { color: rgba(255,255,255,.8); font-size: 15px; line-height: 1.75; max-width: 760px; margin: 0; }
+.movie-detail-body { width: min(100% - 96px, 1260px); margin: 0 auto; padding: 32px 0 72px; color: #f5f5f6; }
+.movie-detail-section { margin: 0 0 38px; }
+.movie-detail-section-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 17px; }
+.movie-detail-section-heading h2 { color: #fff; font-size: 21px; font-weight: 650; margin: 0; letter-spacing: -.02em; }
+.movie-production-list { display: flex; flex-wrap: wrap; gap: 12px; }
+.movie-company { min-width: 120px; height: 72px; padding: 12px 20px; border-radius: 13px; background: #f4f4f4; display: flex; align-items: center; justify-content: center; }
+.movie-company img { max-width: 150px; max-height: 46px; object-fit: contain; }
+.movie-company span { color: #242424; font-size: 13px; font-weight: 700; text-align: center; }
+.movie-cast-list, .movie-trailer-list, .movie-related-list { display: flex; gap: 18px; overflow-x: auto; padding: 2px 2px 14px; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.2) transparent; }
+.movie-cast-card { flex: 0 0 132px; min-width: 0; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 7px; }
+.movie-cast-card img { width: 112px; height: 112px; border-radius: 50%; object-fit: cover; background: #202127; }
+.movie-cast-card strong { width: 100%; color: #f5f5f6; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.movie-cast-card span { width: 100%; color: #999ba5; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.movie-trailer-card { flex: 0 0 250px; color: #f5f5f6; text-decoration: none; display: flex; flex-direction: column; gap: 7px; }
+.movie-trailer-thumb { height: 140px; position: relative; border-radius: 12px; overflow: hidden; background: #1b1c22; }
+.movie-trailer-thumb img { width: 100%; height: 100%; object-fit: cover; transition: transform .35s ease; }
+.movie-trailer-card:hover .movie-trailer-thumb img { transform: scale(1.05); }
+.movie-trailer-play { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-size: 24px; text-shadow: 0 2px 10px #000; }
+.movie-trailer-card strong { font-size: 13px; font-weight: 650; }
+.movie-trailer-card > span { color: #999ba5; font-size: 11px; }
+.movie-facts { margin: 0; }
+.movie-facts > div { display: flex; justify-content: space-between; gap: 24px; padding: 16px 0; border-bottom: 1px solid rgba(255,255,255,.1); }
+.movie-facts dt { color: #a7a8b0; font-size: 14px; }
+.movie-facts dd { color: #f2f2f4; font-size: 14px; text-align: right; margin: 0; max-width: 65%; }
+.movie-related-card { flex: 0 0 170px; width: 170px; text-align: left; border: 0; padding: 0; color: #f5f5f6; background: transparent; cursor: pointer; font: inherit; }
+.movie-related-card img { display: block; width: 100%; aspect-ratio: 2/3; object-fit: cover; border-radius: 10px; background: #202127; margin-bottom: 8px; transition: transform .25s ease; }
+.movie-related-card:hover img { transform: translateY(-3px); }
+.movie-related-card span { display: block; font-size: 13px; line-height: 1.4; }
+.movie-muted { color: #92949e; font-size: 13px; }
+.streaming-modal .episode-nav-bar,
+.streaming-modal .player-wrap,
+.streaming-modal .sources-section { width: min(100% - 96px, 1260px); margin-left: auto; margin-right: auto; }
+.streaming-modal .episode-nav-bar { margin-top: 20px; }
+.streaming-modal .player-wrap,
+.streaming-modal .sources-section { margin-bottom: 28px; }
+
+@media (max-width: 800px) {
+  .streaming-modal .modal-close, .streaming-modal .modal-back { top: 14px; width: 40px; height: 40px; }
+  .streaming-modal .modal-close { right: 14px; }
+  .streaming-modal .modal-back { left: 14px; }
+  .movie-detail-hero { min-height: 610px; padding: 90px 22px 28px; background-position: center top; }
+  .movie-detail-hero-shade {
+    background: linear-gradient(0deg, #08090c 0%, rgba(8,9,12,.72) 40%, rgba(8,9,12,.14) 100%),
+                linear-gradient(90deg, rgba(8,9,12,.22), rgba(8,9,12,.22));
+  }
+  .movie-detail-hero-content { margin-top: auto; }
+  .movie-detail-hero h1 { font-size: clamp(34px, 9vw, 52px); }
+  .movie-detail-genres { font-size: 13px; }
+  .movie-detail-meta { gap: 8px 12px; font-size: 12px; }
+  .movie-detail-meta > span + span { padding-left: 10px; }
+  .movie-detail-overview { font-size: 13px; line-height: 1.65; }
+  .movie-detail-body { width: calc(100% - 36px); padding-top: 26px; }
+  .movie-detail-section { margin-bottom: 30px; }
+  .movie-detail-section-heading h2 { font-size: 19px; }
+  .movie-company { min-width: 100px; height: 60px; padding: 10px 14px; }
+  .movie-cast-list, .movie-trailer-list, .movie-related-list { gap: 12px; }
+  .movie-cast-card { flex-basis: 100px; }
+  .movie-cast-card img { width: 82px; height: 82px; }
+  .movie-trailer-card { flex-basis: 190px; }
+  .movie-trailer-thumb { height: 108px; }
+  .movie-related-card { flex-basis: 132px; width: 132px; }
+  .streaming-modal .episode-nav-bar, .streaming-modal .player-wrap, .streaming-modal .sources-section { width: calc(100% - 36px); }
+}
+@media (max-width: 420px) {
+  .movie-detail-hero { min-height: 590px; padding-left: 18px; padding-right: 18px; }
+  .movie-detail-actions { gap: 8px; }
+  .movie-detail-play, .movie-detail-watchlist { min-height: 44px; padding: 0 20px; }
+  .movie-detail-play { min-width: 150px; }
+  .movie-facts > div { padding: 13px 0; }
+}
+
