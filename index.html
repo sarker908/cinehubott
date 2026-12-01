@@ -362,6 +362,12 @@
 
             <div id="streaming-info" class="streaming-info"></div>
 
+            <div id="playback-layer" class="playback-layer" aria-hidden="true">
+                <div class="playback-layer-header">
+                    <button id="close-playback-layer" class="playback-back-btn" type="button"><i class="fas fa-arrow-left"></i> Back to details</button>
+                    <span id="playback-title-label">Now Playing</span>
+                    <button id="close-playback-layer-x" class="playback-close-btn" type="button" aria-label="Close player"><i class="fas fa-times"></i></button>
+                </div>
             <div id="episode-nav-bar" class="episode-nav-bar" style="display:none">
                 <button id="back-to-episodes-btn" class="ep-nav-btn back-btn" style="margin-right:auto">
                     <i class="fas fa-arrow-left"></i> Episodes
@@ -393,26 +399,6 @@
                 </div>
             </div>
 
-            <div class="sources-section">
-                <div class="sources-header">
-                    <h3><i class="fas fa-bolt"></i> Direct Sources</h3>
-                    <span id="direct-source-count-badge" class="badge"></span>
-                </div>
-                <div id="direct-sources-grid" class="sources-grid"></div>
-                <div id="direct-sources-empty" class="sources-empty-msg" style="display:none">
-                    No direct sources available for this title yet — try an embedded player below.
-                </div>
-            </div>
-
-            <div class="sources-section">
-                <div class="sources-header">
-                    <h3><i class="fas fa-satellite-dish"></i> Embedded Players</h3>
-                    <span id="source-count-badge" class="badge"></span>
-                </div>
-                <p class="sources-subtext">Manual only — pick a player to load it.</p>
-                <div id="sources-grid" class="sources-grid"></div>
-            </div>
-
             <div id="player-wrap" class="player-wrap" style="display:none">
                 <div class="player-top-bar">
                     <span id="now-playing-label">Now Playing</span>
@@ -426,6 +412,7 @@
                 <div class="player-meta">
                     <span id="active-source-name" class="source-name-badge"></span>
                 </div>
+            </div>
             </div>
         </div>
     </div>
