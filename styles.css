@@ -4162,3 +4162,105 @@ html { overflow-x: hidden; }
     animation-duration: .01ms !important;
   }
 }
+
+
+/* FLICKER FIX — never resize/reflow the grid when a poster is hovered.
+   The previous grid-column: span 2 changed track placement under the pointer,
+   making neighbouring cards jump and repeatedly lose/regain hover. Keep each
+   card in its original grid cell and reveal its details as an overlay instead. */
+@media (hover: hover) and (pointer: fine) and (min-width: 601px) {
+  .content-grid {
+    /* Keep neighbouring rows stable while cards animate above them. */
+    align-items: start;
+  }
+
+  .content-grid > .content-card:not(.skeleton-card) {
+    display: block !important;
+    grid-column: auto !important;
+    grid-row: auto !important;
+    aspect-ratio: 2 / 3 !important;
+    min-height: 0 !important;
+    overflow: hidden;
+    transform: translateY(0) scale(1);
+    transform-origin: center;
+    transition:
+      transform .52s cubic-bezier(.2,.8,.2,1),
+      box-shadow .52s cubic-bezier(.2,.8,.2,1),
+      border-color .4s ease;
+  }
+
+  .content-grid > .content-card:not(.skeleton-card) > .poster {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    object-fit: cover;
+    transition: transform .8s cubic-bezier(.22,1,.36,1), filter .6s ease;
+  }
+
+  .content-grid > .content-card:not(.skeleton-card) > .card-info {
+    display: flex !important;
+    position: absolute;
+    inset: auto 0 48px;
+    min-width: 0;
+    max-height: 58%;
+    overflow: hidden;
+    flex-direction: column;
+    justify-content: flex-end;
+    padding: 44px 13px 8px;
+    background: linear-gradient(to bottom, transparent 0%, rgba(8,8,11,.76) 34%, rgba(8,8,11,.97) 100%);
+    opacity: 0;
+    transform: translateY(14px);
+    transition: opacity .42s ease, transform .58s cubic-bezier(.22,1,.36,1);
+    pointer-events: none;
+  }
+
+  .content-grid > .content-card:not(.skeleton-card) > .card-info .card-title {
+    min-height: 0;
+    font-size: clamp(13px, 1vw, 15px);
+    line-height: 1.3;
+  }
+
+  .content-grid > .content-card:not(.skeleton-card) > .card-actions {
+    display: flex !important;
+    position: absolute;
+    inset: auto 0 0;
+    min-width: 0;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    padding: 8px 10px 12px;
+    background: rgba(8,8,11,.97);
+    opacity: 0;
+    transform: translateY(10px);
+    transition: opacity .38s ease .06s, transform .52s cubic-bezier(.22,1,.36,1) .06s;
+    pointer-events: none;
+  }
+
+  .content-grid > .content-card:not(.skeleton-card):hover {
+    z-index: 20;
+    transform: translateY(-4px) scale(1.035);
+    border-color: rgba(237,41,72,.55);
+    box-shadow: 0 18px 42px rgba(0,0,0,.62), 0 0 0 1px rgba(200,16,46,.14);
+  }
+
+  .content-grid > .content-card:not(.skeleton-card):hover > .poster {
+    transform: scale(1.075);
+    filter: saturate(1.12) brightness(.72);
+  }
+
+  .content-grid > .content-card:not(.skeleton-card):hover > .card-info,
+  .content-grid > .content-card:not(.skeleton-card):hover > .card-actions {
+    opacity: 1;
+    transform: translateY(0);
+    pointer-events: auto;
+  }
+
+  .content-grid > .content-card:not(.skeleton-card):hover > .watchlist-btn {
+    left: 9px;
+    right: auto;
+  }
+}
+
