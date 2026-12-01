@@ -4098,3 +4098,67 @@ html { overflow-x: hidden; }
     margin-bottom: 18px;
   }
 }
+
+
+/* CARD EXPANSION POLISH — softer, layered motion instead of an abrupt reveal. */
+@media (hover: hover) and (pointer: fine) and (min-width: 601px) {
+  .content-grid > .content-card:not(.skeleton-card) {
+    transition:
+      transform .68s cubic-bezier(.22, 1, .36, 1),
+      box-shadow .68s cubic-bezier(.22, 1, .36, 1),
+      border-color .48s ease,
+      border-radius .48s ease;
+    will-change: transform;
+  }
+
+  .content-grid > .content-card:not(.skeleton-card) > .poster {
+    transition:
+      transform .85s cubic-bezier(.22, 1, .36, 1),
+      filter .65s ease;
+  }
+
+  /* Animate the detail panel into view, including its display state. */
+  .content-grid > .content-card:not(.skeleton-card) > .card-info,
+  .content-grid > .content-card:not(.skeleton-card) > .card-actions {
+    transition:
+      opacity .38s ease,
+      transform .58s cubic-bezier(.22, 1, .36, 1),
+      display .38s allow-discrete;
+  }
+
+  .content-grid > .content-card:not(.skeleton-card):hover > .card-info,
+  .content-grid > .content-card:not(.skeleton-card):hover > .card-actions {
+    opacity: 1;
+    transform: translateX(0);
+  }
+
+  .content-grid > .content-card:not(.skeleton-card):hover > .card-info {
+    transition-delay: .08s;
+  }
+
+  .content-grid > .content-card:not(.skeleton-card):hover > .card-actions {
+    transition-delay: .14s;
+  }
+
+  @starting-style {
+    .content-grid > .content-card:not(.skeleton-card):hover > .card-info,
+    .content-grid > .content-card:not(.skeleton-card):hover > .card-actions {
+      opacity: 0;
+      transform: translateX(14px);
+    }
+  }
+
+  .content-grid > .content-card:not(.skeleton-card):hover {
+    transition-delay: 0s;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .content-grid > .content-card:not(.skeleton-card),
+  .content-grid > .content-card:not(.skeleton-card) > .poster,
+  .content-grid > .content-card:not(.skeleton-card) > .card-info,
+  .content-grid > .content-card:not(.skeleton-card) > .card-actions {
+    transition-duration: .01ms !important;
+    animation-duration: .01ms !important;
+  }
+}
