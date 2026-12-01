@@ -581,7 +581,7 @@ function setupListeners() {
         if (postersToggle) {
             const seasonList = streamingInfo.querySelector('.tv-season-tabs');
             const posterMode = seasonList?.classList.toggle('tv-season-poster-mode');
-            postersToggle.textContent = posterMode ? 'Posters' : 'List';
+            postersToggle.textContent = posterMode ? 'List' : 'Posters';
         }
 
         const more = event.target.closest('[data-tv-overview-more]');
