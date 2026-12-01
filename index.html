@@ -75,6 +75,10 @@
         <button class="nav-btn" id="watchlist-nav-btn-m"><i class="fas fa-bookmark"></i> Watchlist</button>
         <button class="nav-btn" id="continue-nav-btn-m"><i class="fas fa-play-circle"></i> Continue</button>
         <button class="nav-btn" id="stats-nav-btn-m"><i class="fas fa-chart-bar"></i> Stats</button>
+        <div class="drawer-platform-section">
+            <div class="drawer-section-title">STREAMING SERVICES</div>
+            <div class="platform-filter-bar drawer-platform-filters" id="platform-menu-filters"></div>
+        </div>
     </div>
 
     <!-- HEADER -->
@@ -154,7 +158,7 @@
                 </a>
             </div>
 
-            <div class="filters-bar">
+            <div class="filters-bar" hidden>
                 <div class="search-zone" hidden style="display:none!important">
                     <select id="movie-search-type" class="filter-select compact">
                         <option value="movie">Movies</option>
@@ -209,7 +213,6 @@
                     </div>
                 </div>
                 <!-- Streaming Platform filter (new — extends the existing filter system) -->
-                <div class="platform-filter-bar" id="movie-platform-filters"></div>
             </div>
 
             <div id="movie-loading" class="loading-state">
@@ -239,7 +242,7 @@
                 </nav>
             </div>
 
-            <div class="filters-bar">
+            <div class="filters-bar" hidden>
                 <div class="search-zone" hidden style="display:none!important">
                     <select id="tv-search-type" class="filter-select compact">
                         <option value="tv">TV Shows</option>
@@ -289,7 +292,6 @@
                     </div>
                 </div>
                 <!-- Streaming Platform filter (new — extends the existing filter system) -->
-                <div class="platform-filter-bar" id="tv-platform-filters"></div>
             </div>
 
             <div id="tv-loading" class="loading-state">
