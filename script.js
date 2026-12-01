@@ -448,6 +448,24 @@ function populateYears() {
 // ── EVENT LISTENERS ───────────────────────────────────
 function setupListeners() {
 
+    // Register the menu control first so unrelated page listeners cannot
+    // prevent the hamburger from receiving its click handler.
+    mobileMenuBtn?.addEventListener('click', () => {
+        const opening = !mobileDrawer?.classList.contains('open');
+        mobileDrawer?.classList.toggle('open', opening);
+        mobileMenuBtn.classList.toggle('open', opening);
+        mobileMenuBtn.setAttribute('aria-expanded', String(opening));
+        mobileMenuBtn.setAttribute('aria-label', opening ? 'Close menu' : 'Open menu');
+        if (opening) {
+            navSearchPanel.classList.remove('open');
+            navSearchPanel.setAttribute('aria-hidden', 'true');
+            mobileSearchBtn?.classList.remove('active');
+            mobileSearchBtn?.setAttribute('aria-expanded', 'false');
+            navSearchBtn?.classList.remove('active');
+            navSearchBtn?.setAttribute('aria-expanded', 'false');
+        }
+    });
+
     // Section nav
     $$('.nav-btn[data-section]').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -524,23 +542,6 @@ function setupListeners() {
     navSearchBtn?.addEventListener('click', () => toggleNavSearch());
     navSearchBtnM?.addEventListener('click', () => toggleNavSearch());
     mobileSearchBtn?.addEventListener('click', () => toggleNavSearch());
-
-    // Mobile drawer: toggle it from the persistent hamburger control.
-    mobileMenuBtn?.addEventListener('click', () => {
-        const opening = !mobileDrawer?.classList.contains('open');
-        mobileDrawer?.classList.toggle('open', opening);
-        mobileMenuBtn.classList.toggle('open', opening);
-        mobileMenuBtn.setAttribute('aria-expanded', String(opening));
-        mobileMenuBtn.setAttribute('aria-label', opening ? 'Close menu' : 'Open menu');
-        if (opening) {
-            navSearchPanel.classList.remove('open');
-            navSearchPanel.setAttribute('aria-hidden', 'true');
-            mobileSearchBtn?.classList.remove('active');
-            mobileSearchBtn?.setAttribute('aria-expanded', 'false');
-            navSearchBtn?.classList.remove('active');
-            navSearchBtn?.setAttribute('aria-expanded', 'false');
-        }
-    });
 
     // Close the drawer after choosing any drawer destination.
     mobileDrawer?.addEventListener('click', event => {
