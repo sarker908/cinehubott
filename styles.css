@@ -3774,3 +3774,9 @@ html { overflow-x: hidden; }
   .nav-search-trigger { display: none; }
   .nav-suggestions { max-height: 58vh; }
 }
+
+
+/* PHASE 4.1 — Keep search exclusively in the main navigation */
+.filters-bar > .search-zone {
+  display: none !important;
+}
