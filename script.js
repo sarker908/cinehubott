@@ -175,6 +175,8 @@ const playbackLayer = $('playback-layer');
 const playbackTitleLabel = $('playback-title-label');
 let activeDetailRequest = 0;
 let activeEpisodeRequest = 0;
+let activeSeasonRequest = 0;
+let directSourceRequestId = 0;
 
 
 // Streaming
@@ -598,12 +600,14 @@ function setupListeners() {
 
         const seasonTab = event.target.closest('[data-tv-season]');
         if (seasonTab && currentItem?.media_type === 'tv') {
-            const seasonNumber = Number(seasonTab.dataset.tvSeason);
+            const seasonRequestId = ++activeSeasonRequest;
             const showId = currentItem.showId || currentItem.id;
+            const seasonNumber = Number(seasonTab.dataset.tvSeason);
             const list = streamingInfo.querySelector('[data-tv-episodes-list]');
             if (list) list.innerHTML = renderEpisodeCardSkeletons(6);
             try {
                 const seasonData = await api(`tv/${showId}/season/${seasonNumber}`);
+                if (seasonRequestId !== activeSeasonRequest || currentItem?.id != showId) return;
                 currentItem.season = seasonNumber;
                 currentItem.episode = 1;
                 currentItem.totalEpisodes = seasonData.episodes?.length || 0;
@@ -1399,6 +1403,8 @@ function closePlaybackLayer() {
 }
 function resetPlaybackForNewTitle() {
     activeEpisodeRequest++;
+    activeSeasonRequest++;
+    directSourceRequestId++;
     stopStreaming();
     closePlaybackLayerVisualOnly();
     episodeNavBar.style.display = 'none';
@@ -1952,6 +1958,7 @@ function renderSources(imdb, type, season, episode, lastSource) {
 // stream fails, playback simply stops and the embedded list below remains
 // available for the user to pick from manually.
 async function renderDirectSources(request, resumeSeconds) {
+    const sourceRequestId = ++directSourceRequestId;
     directSourcesGrid.innerHTML = '';
     directSourcesEmpty.style.display = 'none';
     directSourceCountBadge.textContent = 'Finding best source…';
@@ -1966,7 +1973,8 @@ async function renderDirectSources(request, resumeSeconds) {
 
     // Stale response guard — the user may have switched episodes/closed
     // the modal while addons were still being queried.
-    if (!currentItem || currentItem.imdb_id !== request.imdbId ||
+    if (sourceRequestId !== directSourceRequestId || !currentItem ||
+        currentItem.id != request.tmdbId || currentItem.imdb_id !== request.imdbId ||
         currentItem.media_type !== request.type ||
         (request.type === 'tv' && (currentItem.season != request.season || currentItem.episode != request.episode))) {
         return;
@@ -2756,6 +2764,8 @@ function closeStreamingModal(fromHistory = false) {
     const shouldRestoreHistory = !fromHistory && history.state?.cinehubStreamingModal;
     activeDetailRequest++;
     activeEpisodeRequest++;
+    activeSeasonRequest++;
+    directSourceRequestId++;
     closePlaybackLayerVisualOnly();
     closeModal(streamingModal);
     stopStreaming();
