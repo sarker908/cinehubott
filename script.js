@@ -1974,13 +1974,14 @@ function renderSources(imdb, type, season, episode, lastSource) {
     sourceCountBadge.textContent = `${SOURCES.length} players`;
     const tmdbId = currentItem?.id;
 
-    SOURCES.forEach(source => {
+    SOURCES.forEach((source, index) => {
         const card = document.createElement('div');
+        const displayLabel = `Source ${index + 1}`;
         card.className = 'source-card';
         if (lastSource === source.name) card.classList.add('last-used');
         card.innerHTML = `
             ${source.recommended ? '<span class="source-star"><i class="fas fa-star"></i></span>' : ''}
-            <div class="source-card-name">${escHtml(source.name)}</div>
+            <div class="source-card-name">${displayLabel}</div>
             <div class="source-card-cta"><i class="fas fa-play-circle"></i> Click to play</div>
         `;
         card.addEventListener('click', () => playSource(source, tmdbId));
@@ -2104,8 +2105,14 @@ function loadDirectStreams(streams, startIndex, resumeSeconds) {
     saveContinue(currentItem, 'direct');
 }
 
+function getEmbeddedSourceLabel(source) {
+    const index = SOURCES.indexOf(source);
+    return index >= 0 ? `Source ${index + 1}` : 'Source';
+}
+
 function playSource(source, tmdbId) {
     if (!currentItem) return;
+    const displayLabel = getEmbeddedSourceLabel(source);
     activePlaybackMode = 'embedded';
     activeEmbeddedSource = source;
     const url = source.getUrl(currentItem.imdb_id, currentItem.media_type, currentItem.season, currentItem.episode, tmdbId || currentItem.id);
@@ -2126,11 +2133,11 @@ function playSource(source, tmdbId) {
     playerIframeWrap.innerHTML = `
         <div class="player-facade" onclick="loadPendingSource()">
             <div class="player-facade-btn"><i class="fas fa-play"></i></div>
-            <div class="player-facade-label">Click to play via ${escHtml(source.name)}</div>
+            <div class="player-facade-label">Click to play via ${displayLabel}</div>
         </div>
     `;
     nowPlayingLabel.textContent = currentItem.title || currentItem.name || 'Now Playing';
-    activeSourceName.textContent = source.name;
+    activeSourceName.textContent = displayLabel;
     if (activeQuality) activeQuality.textContent = '';
     currentItem.lastSource = source.name;
     playerWrap.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -2161,7 +2168,7 @@ window.loadPendingSource = function() {
     `;
     const iframe = $('active-player-iframe');
     setTimeout(() => { if (iframe) iframe.src = url; }, 60);
-    notify(`Streaming via ${source.name}`, 'success');
+    notify(`Streaming via ${getEmbeddedSourceLabel(source)}`, 'success');
     // Start tracking real elapsed watch time so the progress bar actually
     // advances instead of staying frozen (see startProgressTracking).
     startProgressTracking();
