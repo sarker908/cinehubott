@@ -516,8 +516,10 @@ function setupListeners() {
             navSearchSuggEl.style.display = 'none';
             navSearchSuggEl.innerHTML = '';
         }
-        $('mobile-drawer')?.classList.remove('open');
-        $('mobile-menu-btn')?.classList.remove('open');
+        mobileDrawer?.classList.remove('open');
+        mobileMenuBtn?.classList.remove('open');
+        mobileMenuBtn?.setAttribute('aria-expanded', 'false');
+        mobileMenuBtn?.setAttribute('aria-label', 'Open menu');
     };
     navSearchBtn?.addEventListener('click', () => toggleNavSearch());
     navSearchBtnM?.addEventListener('click', () => toggleNavSearch());
@@ -537,8 +539,6 @@ function setupListeners() {
             mobileSearchBtn?.setAttribute('aria-expanded', 'false');
             navSearchBtn?.classList.remove('active');
             navSearchBtn?.setAttribute('aria-expanded', 'false');
-            mobileSearchBtn?.classList.remove('active');
-            mobileSearchBtn?.setAttribute('aria-expanded', 'false');
         }
     });
 
