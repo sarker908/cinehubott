@@ -1460,16 +1460,18 @@ function renderWatchProviderMarkup(regionData, regionCode) {
     }).join('') + `<p class="watch-provider-region">Availability shown for ${regionCode}. Check the service for current plan and title availability.</p>`;
 }
 async function loadWatchProviders(type, id, requestId) {
-    const slot = streamingInfo.querySelector('[data-watch-provider-content]');
-    if (!slot) return;
+    if (!streamingInfo.querySelector('[data-watch-provider-content]')) return;
     try {
         const data = await api(`${type}/${id}/watch/providers`);
         if (requestId !== activeDetailRequest || !currentItem || currentItem.id != id) return;
+        const slot = streamingInfo.querySelector('[data-watch-provider-content]');
+        if (!slot) return;
         const region = data.results?.BD ? 'BD' : (data.results?.US ? 'US' : Object.keys(data.results || {})[0]);
         slot.innerHTML = renderWatchProviderMarkup(region ? data.results[region] : null, region || 'your region');
     } catch (err) {
-        if (requestId === activeDetailRequest && slot.isConnected) {
-            slot.innerHTML = '<p class="watch-provider-empty">Streaming-service availability could not be loaded.</p>';
+        if (requestId === activeDetailRequest) {
+            const slot = streamingInfo.querySelector('[data-watch-provider-content]');
+            if (slot) slot.innerHTML = '<p class="watch-provider-empty">Streaming-service availability could not be loaded.</p>';
         }
     }
 }
@@ -2031,7 +2033,7 @@ function loadDirectStreams(streams, startIndex, resumeSeconds) {
     if (!directPlayer) {
         directPlayer = new window.CineHubPlayer(directPlayerContainer, {
             onAllFailed: () => {
-                notify('All direct sources failed — pick an embedded player below', 'warning');
+                notify('All direct sources failed. Return to details and choose an embedded player.', 'warning');
             },
             onProgress: (t, d) => {
                 if (!currentItem || !d) return;
@@ -2780,7 +2782,10 @@ window.addEventListener('popstate', () => {
         streamingHistoryClosePending = false;
         return;
     }
-    if (streamingModal.style.display === 'flex') closeStreamingModal(true);
+    if (streamingModal.style.display === 'flex') {
+        if (playbackLayer?.classList.contains('is-open')) closePlaybackLayer();
+        else closeStreamingModal(true);
+    }
 });
 
 document.addEventListener('keydown', event => {
