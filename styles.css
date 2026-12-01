@@ -4729,23 +4729,35 @@ html { overflow-x: hidden; }
 }
 
 
-/* MOBILE NAV ACTIONS: keep search and menu grouped at the far right. */
+/* NAV ACTIONS: desktop shows the menu control; mobile groups search + menu. */
 .mobile-nav-actions {
-  display: none;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-left: auto;
+  flex: 0 0 auto;
+  position: relative;
+  z-index: 1002;
+}
+.mobile-search-btn { display: none; }
+.mobile-menu-btn {
+  display: flex !important;
+  width: 42px;
+  height: 42px;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+  margin: 0;
+  flex: 0 0 42px;
+  position: relative;
+  z-index: 1002;
 }
 @media (max-width: 768px) {
   .nav-inner {
     gap: 16px;
     padding-left: 18px;
     padding-right: 18px;
-  }
-  .mobile-nav-actions {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 10px;
-    margin-left: auto;
-    flex: 0 0 auto;
   }
   .mobile-search-btn {
     display: inline-flex;
@@ -4754,13 +4766,8 @@ html { overflow-x: hidden; }
     flex: 0 0 40px;
   }
   .mobile-menu-btn {
-    display: flex;
     width: 40px;
     height: 40px;
-    align-items: center;
-    justify-content: center;
-    padding: 6px;
-    margin: 0;
     flex: 0 0 40px;
   }
 }
