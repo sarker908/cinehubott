@@ -362,9 +362,20 @@ async function api(endpoint, params = {}) {
     url.searchParams.set('api_key', API_KEY);
     url.searchParams.set('language', 'en-US');
     Object.entries(params).forEach(([k, v]) => { if (v !== null && v !== undefined && v !== '') url.searchParams.set(k, v); });
-    const r = await fetch(url);
-    if (!r.ok) throw new Error(`TMDB ${r.status}`);
-    return r.json();
+
+    // Prevent a stalled TMDB request from leaving loading controls stuck forever.
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 15000);
+    try {
+        const response = await fetch(url, { signal: controller.signal });
+        if (!response.ok) throw new Error(`TMDB ${response.status}`);
+        return await response.json();
+    } catch (error) {
+        if (error.name === 'AbortError') throw new Error(`TMDB request timed out: ${endpoint}`);
+        throw error;
+    } finally {
+        clearTimeout(timeoutId);
+    }
 }
 
 // ── GENRES ───────────────────────────────────────────
