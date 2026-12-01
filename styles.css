@@ -3862,3 +3862,52 @@ html { overflow-x: hidden; }
   display: flex !important;
   visibility: visible;
 }
+
+
+/* Streaming services: plain vertical text list, no chips or grid. */
+.drawer-platform-filters {
+  display: flex !important;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 0;
+}
+.drawer-platform-filters .platform-btn {
+  display: block;
+  width: 100%;
+  min-height: 0;
+  padding: 10px 2px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-dim);
+  text-align: left;
+  font-size: 14px;
+  font-weight: 500;
+  transform: none;
+}
+.drawer-platform-filters .platform-btn:hover,
+.drawer-platform-filters .platform-btn.active {
+  color: var(--accent2);
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  transform: none;
+}
+
+/* A shorter hero keeps the catalogue visible sooner without changing its content. */
+#dynamic-header {
+  height: clamp(420px, 62svh, 620px);
+  min-height: 420px;
+  max-height: 620px;
+  padding-bottom: clamp(44px, 6vh, 70px);
+}
+@media (max-width: 768px) {
+  #dynamic-header {
+    height: clamp(390px, 58svh, 500px);
+    min-height: 390px;
+    max-height: 500px;
+    padding-bottom: 42px;
+  }
+}
