@@ -144,6 +144,14 @@ const tvSearch        = $('tv-search');
 const tvSearchBtn     = $('tv-search-btn');
 const tvSearchType    = $('tv-search-type');
 const tvSuggEl        = $('tv-suggestions');
+const navSearchBtn    = $('search-nav-btn');
+const navSearchBtnM   = $('search-nav-btn-m');
+const navSearchPanel  = $('nav-search-panel');
+const navSearchInput  = $('nav-search-input');
+const navSearchClear  = $('nav-search-clear');
+const navSearchClose  = $('nav-search-close');
+const navSearchSuggEl = $('nav-search-suggestions');
+let suggestionRequestId = { movie: 0, tv: 0, nav: 0 };
 const tvGenre         = $('tv-genre');
 const tvYear          = $('tv-year');
 const tvRating        = $('tv-rating');
@@ -691,6 +699,29 @@ function setupListeners() {
     // Search
     setupSearch(movieSearch, movieSearchBtn, movieSuggEl, movieSearchType, 'movie');
     setupSearch(tvSearch, tvSearchBtn, tvSuggEl, tvSearchType, 'tv');
+    setupSearch(navSearchInput, null, navSearchSuggEl, movieSearchType, 'nav');
+    $('movie-search-clear')?.addEventListener('click', () => resetSearchInput(movieSearch, movieSuggEl));
+    $('tv-search-clear')?.addEventListener('click', () => resetSearchInput(tvSearch, tvSuggEl));
+    const toggleNavSearch = (focus = true) => {
+        const opening = !navSearchPanel.classList.contains('open');
+        navSearchPanel.classList.toggle('open', opening);
+        navSearchPanel.setAttribute('aria-hidden', String(!opening));
+        navSearchBtn?.classList.toggle('active', opening);
+        navSearchBtn?.setAttribute('aria-expanded', String(opening));
+        if (opening && focus) setTimeout(() => navSearchInput.focus(), 0);
+        if (!opening) { navSearchInput.value = ''; navSearchSuggEl.style.display = 'none'; }
+        $('mobile-drawer')?.classList.remove('open');
+        $('mobile-menu-btn')?.classList.remove('open');
+    };
+    navSearchBtn?.addEventListener('click', () => toggleNavSearch());
+    navSearchBtnM?.addEventListener('click', () => toggleNavSearch());
+    navSearchClose?.addEventListener('click', () => toggleNavSearch(false));
+    navSearchClear?.addEventListener('click', () => {
+        navSearchInput.value = ''; navSearchSuggEl.style.display = 'none'; navSearchInput.focus();
+    });
+    document.addEventListener('keydown', e => {
+        if (e.key === 'Escape' && navSearchPanel.classList.contains('open')) toggleNavSearch(false);
+    });
 
     // Filters
     $('movie-apply-filters').addEventListener('click', applyMovieFilters);
@@ -828,26 +859,87 @@ function renderAddonManager() {
 }
 
 function setupSearch(input, btn, suggEl, typeSelect, section) {
+    if (!input) return;
     input.addEventListener('input', () => {
         const q = input.value.trim();
-        clearTimeout(section === 'movie' ? movieSuggTimer : tvSuggTimer);
-        if (q.length < 2) { suggEl.style.display = 'none'; return; }
-        const timer = setTimeout(() => fetchSuggestions(q, typeSelect.value, section), 300);
-        if (section === 'movie') movieSuggTimer = timer; else tvSuggTimer = timer;
+        const requestKey = section === 'nav' ? 'nav' : section;
+        clearTimeout(input._suggestionTimer);
+        if (q.length < 2) { suggEl.style.display = 'none'; input._activeSuggestionIndex = -1; return; }
+        input._suggestionTimer = setTimeout(() => fetchSuggestions(q, section), 260);
+        if (section !== 'nav') {
+            const clear = $(section === 'movie' ? 'movie-search-clear' : 'tv-search-clear');
+            if (clear) clear.style.display = q ? 'block' : 'none';
+        }
     });
     input.addEventListener('focus', () => {
-        if (input.value.trim().length >= 2 && suggEl.children.length > 0) suggEl.style.display = 'block';
+        if (input.value.trim().length >= 2 && suggEl.children.length) suggEl.style.display = 'block';
     });
-    btn.addEventListener('click', () => runSearch(section));
-    input.addEventListener('keypress', e => {
-        if (e.key === 'Enter') { suggEl.style.display = 'none'; runSearch(section); }
+    btn?.addEventListener('click', () => runSearch(section === 'tv' ? 'tv' : 'movie'));
+    input.addEventListener('keydown', e => {
+        const items = [...suggEl.querySelectorAll('.suggestion-item')];
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            if (!items.length) return;
+            e.preventDefault();
+            const direction = e.key === 'ArrowDown' ? 1 : -1;
+            const current = Number.isInteger(input._activeSuggestionIndex) ? input._activeSuggestionIndex : -1;
+            input._activeSuggestionIndex = (current + direction + items.length) % items.length;
+            items.forEach((item, index) => item.classList.toggle('active', index === input._activeSuggestionIndex));
+            items[input._activeSuggestionIndex].scrollIntoView({ block: 'nearest' });
+        } else if (e.key === 'Enter') {
+            e.preventDefault();
+            const active = items[input._activeSuggestionIndex];
+            if (active) chooseSuggestion(active, section);
+            else if (section === 'nav') {
+                movieSearch.value = input.value;
+                movieSearchType.value = 'movie';
+                navSearchPanel.classList.remove('open');
+                runSearch('movie');
+            } else runSearch(section);
+        } else if (e.key === 'Escape') {
+            suggEl.style.display = 'none';
+        }
+    });
+    suggEl.addEventListener('click', e => {
+        const item = e.target.closest('.suggestion-item');
+        if (item) chooseSuggestion(item, section);
     });
 }
 
-// Single document click handler for both suggestion dropdowns
+function chooseSuggestion(el, sourceSection) {
+    const name = el.dataset.name;
+    const type = el.dataset.type;
+    const id = el.dataset.id;
+    const targetSection = type === 'tv' ? 'tv' : 'movie';
+    const input = sourceSection === 'nav'
+        ? (targetSection === 'tv' ? tvSearch : movieSearch)
+        : (sourceSection === 'tv' ? tvSearch : movieSearch);
+    const suggEl = sourceSection === 'nav' ? navSearchSuggEl : sourceSection === 'tv' ? tvSuggEl : movieSuggEl;
+    input.value = name;
+    suggEl.style.display = 'none';
+    if (sourceSection === 'nav') {
+        navSearchPanel.classList.remove('open');
+        navSearchPanel.setAttribute('aria-hidden', 'true');
+        navSearchBtn?.classList.remove('active');
+        navSearchBtn?.setAttribute('aria-expanded', 'false');
+    }
+    if (type === 'tv') switchSection('tvshows');
+    else if (type === 'movie' || type === 'actor') switchSection('movies');
+    if (type === 'actor') {
+        searchByActor(name, targetSection, id);
+    } else {
+        const typeSelect = targetSection === 'tv' ? tvSearchType : movieSearchType;
+        typeSelect.value = type;
+        runSearch(targetSection);
+    }
+}
+
+// Close suggestions when clicking outside their search areas.
 document.addEventListener('click', e => {
     if (!movieSearch.contains(e.target) && !movieSuggEl.contains(e.target)) movieSuggEl.style.display = 'none';
     if (!tvSearch.contains(e.target) && !tvSuggEl.contains(e.target)) tvSuggEl.style.display = 'none';
+    if (!navSearchPanel.contains(e.target) && e.target !== navSearchBtn && !navSearchBtn?.contains(e.target)) {
+        navSearchSuggEl.style.display = 'none';
+    }
 });
 
 // ── SEARCH ───────────────────────────────────────────
@@ -860,20 +952,23 @@ async function runSearch(section) {
 
     const type = typeSelect.value;
     if (isMovie) { movieQuery = q; movieFilters = {}; moviePage = 1; }
-    else          { tvQuery = q; tvFilters = {}; tvPage = 1; }
-    updatePlatformButtonsUI(''); // search clears filters, incl. platform — keep buttons in sync
-
+    else { tvQuery = q; tvFilters = {}; tvPage = 1; }
+    updatePlatformButtonsUI('');
     const suggEl = isMovie ? movieSuggEl : tvSuggEl;
     suggEl.style.display = 'none';
 
     if (type === 'actor') {
         await searchByActor(q, section);
+    } else if (type === 'tv') {
+        switchSection('tvshows');
+        showLoading(tvLoading, tvGrid);
+        await fetchTVSearch(q);
     } else {
-        if (isMovie) { showLoading(movieLoading, movieGrid); await fetchMovieSearch(q); }
-        else          { showLoading(tvLoading, tvGrid); await fetchTVSearch(q); }
+        switchSection('movies');
+        showLoading(movieLoading, movieGrid);
+        await fetchMovieSearch(q);
     }
-    // Show back button after search
-    showBackBtn(section);
+    showBackBtn(type === 'tv' ? 'tv' : section);
 }
 
 function showBackBtn(section) {
@@ -897,54 +992,73 @@ function hideBackBtn(section) {
     if (btn) btn.remove();
 }
 
-async function fetchSuggestions(q, type, section) {    const suggEl = section === 'movie' ? movieSuggEl : tvSuggEl;
+async function fetchSuggestions(q, section) {
+    const suggEl = section === 'nav' ? navSearchSuggEl : section === 'tv' ? tvSuggEl : movieSuggEl;
+    const requestKey = section === 'nav' ? 'nav' : section;
+    const requestId = ++suggestionRequestId[requestKey];
+    suggEl.style.display = 'block';
+    suggEl.innerHTML = '<div class="suggestion-status"><i class="fas fa-spinner fa-spin"></i> Searching CineHub...</div>';
     try {
-        let endpoint = type === 'actor' ? 'search/person' : type === 'movie' ? 'search/movie' : 'search/tv';
-        const d = await api(endpoint, { query: q });
-        const items = type === 'actor'
-            ? d.results.slice(0, 5).map(p => ({ name: p.name, id: p.id, type: 'actor', sub: p.known_for_department || 'Actor' }))
-            : d.results.slice(0, 5).map(i => ({ name: i.title || i.name, id: i.id, type, sub: (i.release_date || i.first_air_date || '').slice(0, 4) }));
-
-        if (!items.length) { suggEl.style.display = 'none'; return; }
-
-        suggEl.innerHTML = items.map(item => `
-            <div class="suggestion-item" data-name="${escHtml(item.name)}" data-section="${section}" data-type="${item.type}" data-id="${item.id}">
-                <i class="fas fa-${item.type === 'actor' ? 'user' : item.type === 'movie' ? 'film' : 'tv'}"></i>
-                <span class="suggestion-name">${escHtml(item.name)}</span>
-                <span class="suggestion-year">${item.sub}</span>
-            </div>
-        `).join('');
-
-        suggEl.querySelectorAll('.suggestion-item').forEach(el => {
-            el.addEventListener('click', () => {
-                const input = section === 'movie' ? movieSearch : tvSearch;
-                input.value = el.dataset.name;
-                suggEl.style.display = 'none';
-                if (el.dataset.type === 'actor') searchByActor(el.dataset.name, section);
-                else runSearch(section);
-            });
-        });
-
+        const data = await api('search/multi', { query: q, include_adult: false });
+        if (requestId !== suggestionRequestId[requestKey]) return;
+        const results = (data.results || []).filter(item =>
+            ['movie', 'tv', 'person'].includes(item.media_type)
+        );
+        if (!results.length) {
+            suggEl.innerHTML = '<div class="suggestion-status">No matching titles or people found</div>';
+            return;
+        }
+        const groups = [
+            { type: 'movie', label: 'MOVIES' },
+            { type: 'tv', label: 'TV SHOWS' },
+            { type: 'actor', label: 'PEOPLE' }
+        ];
+        const html = groups.map(group => {
+            const items = results.filter(item => (item.media_type === 'person' ? 'actor' : item.media_type) === group.type).slice(0, 4);
+            if (!items.length) return '';
+            return `<div class="suggestion-group"><div class="suggestion-group-title">${group.label}</div>${items.map(item => {
+                const type = item.media_type === 'person' ? 'actor' : item.media_type;
+                const name = item.title || item.name || 'Untitled';
+                const date = item.release_date || item.first_air_date || '';
+                const imagePath = type === 'actor' ? item.profile_path : item.poster_path;
+                const imageUrl = imagePath ? IMG + 'w92' + imagePath : (type === 'actor' ? PLACEHOLDER_AC : PLACEHOLDER);
+                const sub = type === 'actor' ? (item.known_for_department || 'Person') : (date.slice(0, 4) || (type === 'tv' ? 'TV show' : 'Movie'));
+                return `<button type="button" class="suggestion-item" data-name="${escAttr(name)}" data-type="${type}" data-id="${item.id}">
+                    <img class="suggestion-thumb" src="${imageUrl}" alt="" loading="lazy" onerror="this.src='${type === 'actor' ? PLACEHOLDER_AC : PLACEHOLDER}'">
+                    <span class="suggestion-copy"><span class="suggestion-name">${escHtml(name)}</span><span class="suggestion-sub">${escHtml(sub)}</span></span>
+                    <span class="suggestion-kind">${type === 'actor' ? 'PERSON' : type.toUpperCase()}</span>
+                </button>`;
+            }).join('')}</div>`;
+        }).join('');
+        suggEl.innerHTML = html || '<div class="suggestion-status">No matching results</div>';
+        const activeInput = section === 'nav' ? navSearchInput : section === 'tv' ? tvSearch : movieSearch;
+        activeInput._activeSuggestionIndex = -1;
         suggEl.style.display = 'block';
-    } catch { suggEl.style.display = 'none'; }
+    } catch {
+        if (requestId === suggestionRequestId[requestKey]) suggEl.innerHTML = '<div class="suggestion-status">Suggestions unavailable. Press Enter to search.</div>';
+    }
 }
 
-async function searchByActor(name, section) {
+async function searchByActor(name, section, personId = null) {
     const isMovie = section === 'movie';
     if (isMovie) showLoading(movieLoading, movieGrid); else showLoading(tvLoading, tvGrid);
     try {
-        const pData = await api('search/person', { query: name });
-        if (!pData.results.length) { notify('No actor found', 'info'); return; }
-        const person = pData.results[0];
+        let person;
+        if (personId) person = { id: personId, name };
+        else {
+            const pData = await api('search/person', { query: name });
+            if (!pData.results.length) { notify('No actor found', 'info'); return; }
+            person = pData.results[0];
+        }
         const credits = await api(`person/${person.id}/${isMovie ? 'movie' : 'tv'}_credits`);
-        const items = credits.cast.sort((a, b) => b.popularity - a.popularity);
+        const items = (credits.cast || []).sort((a, b) => b.popularity - a.popularity);
         if (isMovie) {
             movieResults = []; movieGrid.innerHTML = '';
-            items.forEach(m => { const c = createCard(m, 'movie'); movieGrid.appendChild(c); });
+            items.forEach(m => movieGrid.appendChild(createCard(m, 'movie')));
             movieLoadMore.style.display = 'none';
         } else {
             tvResults = []; tvGrid.innerHTML = '';
-            items.forEach(s => { const c = createCard(s, 'tv'); tvGrid.appendChild(c); });
+            items.forEach(s => tvGrid.appendChild(createCard(s, 'tv')));
             tvLoadMore.style.display = 'none';
         }
         notify(`${items.length} titles found for ${person.name}`, 'success');
