@@ -4634,3 +4634,38 @@ html { overflow-x: hidden; }
     transform: translate(-50%, -50%);
   }
 }
+
+
+/* Simplified source chooser: hide provider directory and section labels.
+   Show every embedded player together in a responsive card grid. */
+.watch-provider-section,
+#embedded-sources-section > .sources-header,
+#embedded-sources-section > .sources-subtext {
+  display: none !important;
+}
+.title-streaming-options {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  margin-top: 20px;
+}
+.title-streaming-options .sources-section {
+  margin: 0;
+}
+.title-streaming-options .sources-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+  gap: 12px;
+}
+#direct-sources-section[hidden] {
+  display: none !important;
+}
+#embedded-sources-section {
+  display: block;
+}
+@media (max-width: 600px) {
+  .title-streaming-options .sources-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+}
