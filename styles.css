@@ -2995,6 +2995,49 @@ html { overflow-x: hidden; }
   font-size: 14px;
 }
 
+/* Keep the catalogue pages clean. Provider selection lives in the menu. */
+.filters-bar[hidden] {
+  display: none !important;
+}
+
+.drawer-platform-section {
+  margin-top: 10px;
+  padding-top: 15px;
+  border-top: 1px solid rgba(255,255,255,0.09);
+}
+
+.drawer-section-title {
+  margin: 0 0 11px;
+  color: var(--text-dim);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.8px;
+}
+
+.drawer-platform-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.drawer-platform-filters .platform-btn {
+  flex: 0 0 auto;
+  min-height: 36px;
+  padding: 8px 12px;
+  font-size: 12px;
+}
+
+@media (max-width: 768px) {
+  .mobile-drawer {
+    max-height: calc(100dvh - var(--nav-h));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
 @media (max-width: 1024px) and (min-width: 769px) {
   .nav-inner {
     padding-inline: 22px;
