@@ -709,7 +709,12 @@ function setupListeners() {
         navSearchBtn?.classList.toggle('active', opening);
         navSearchBtn?.setAttribute('aria-expanded', String(opening));
         if (opening && focus) setTimeout(() => navSearchInput.focus(), 0);
-        if (!opening) { navSearchInput.value = ''; navSearchSuggEl.style.display = 'none'; }
+        if (!opening) {
+            navSearchInput.value = '';
+            suggestionRequestId.nav++;
+            navSearchSuggEl.style.display = 'none';
+            navSearchSuggEl.innerHTML = '';
+        }
         $('mobile-drawer')?.classList.remove('open');
         $('mobile-menu-btn')?.classList.remove('open');
     };
@@ -717,7 +722,11 @@ function setupListeners() {
     navSearchBtnM?.addEventListener('click', () => toggleNavSearch());
     navSearchClose?.addEventListener('click', () => toggleNavSearch(false));
     navSearchClear?.addEventListener('click', () => {
-        navSearchInput.value = ''; navSearchSuggEl.style.display = 'none'; navSearchInput.focus();
+        navSearchInput.value = '';
+        suggestionRequestId.nav++;
+        navSearchSuggEl.style.display = 'none';
+        navSearchSuggEl.innerHTML = '';
+        navSearchInput.focus();
     });
     document.addEventListener('keydown', e => {
         if (e.key === 'Escape' && navSearchPanel.classList.contains('open')) toggleNavSearch(false);
@@ -2685,6 +2694,8 @@ function resetSearchInput(input, suggEl) {
     input.value = '';
     suggEl.style.display = 'none';
     suggEl.innerHTML = '';
+    const clear = $(input === movieSearch ? 'movie-search-clear' : 'tv-search-clear');
+    if (clear) clear.style.display = 'none';
 }
 
 function emptyState(msg, icon = 'fas fa-film', sub = '') {
