@@ -3911,3 +3911,190 @@ html { overflow-x: hidden; }
     padding-bottom: 42px;
   }
 }
+
+
+/* CINEHUB CARD INTERACTION — poster first, details on desktop hover.
+   Every catalogue card starts as a clean portrait poster. On pointer devices,
+   hovering any card expands it into the existing landscape detail treatment. */
+.content-grid > .content-card:not(.skeleton-card) {
+  position: relative;
+  display: block;
+  grid-column: auto;
+  grid-template-columns: none;
+  grid-template-rows: none;
+  min-height: 0;
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: 12px;
+  background: #111116;
+}
+
+.content-grid > .content-card:not(.skeleton-card) > .poster {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  aspect-ratio: auto;
+  object-fit: cover;
+  object-position: center;
+  transition: transform .55s cubic-bezier(.2,.7,.2,1), filter .4s ease;
+}
+
+.content-grid > .content-card:not(.skeleton-card) > .card-info,
+.content-grid > .content-card:not(.skeleton-card) > .card-actions {
+  display: none;
+}
+
+.content-grid > .content-card:not(.skeleton-card) > .watchlist-btn {
+  z-index: 3;
+}
+
+/* Hover expansion is enabled only for a real mouse/trackpad. */
+@media (hover: hover) and (pointer: fine) and (min-width: 601px) {
+  .content-grid > .content-card:not(.skeleton-card):hover {
+    display: grid;
+    grid-column: span 2;
+    grid-template-columns: minmax(0, .92fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    min-height: 230px;
+    aspect-ratio: auto;
+    overflow: hidden;
+    z-index: 8;
+    transform: translateY(-5px);
+    border-color: rgba(237,41,72,.48);
+    box-shadow: 0 22px 52px rgba(0,0,0,.58), 0 0 0 1px rgba(200,16,46,.12);
+  }
+
+  .content-grid > .content-card:not(.skeleton-card):hover > .poster {
+    grid-column: 1;
+    grid-row: 1 / 3;
+    width: 100%;
+    height: 100%;
+    min-height: 230px;
+    aspect-ratio: auto;
+    transform: scale(1.035);
+    filter: saturate(1.08);
+  }
+
+  .content-grid > .content-card:not(.skeleton-card):hover > .card-info {
+    display: flex;
+    grid-column: 2;
+    grid-row: 1;
+    min-width: 0;
+    flex-direction: column;
+    justify-content: center;
+    padding: 18px 16px 8px;
+    background: linear-gradient(145deg, #1a1a22, #111116);
+  }
+
+  .content-grid > .content-card:not(.skeleton-card):hover > .card-info .card-title {
+    min-height: 0;
+    font-size: clamp(13px, 1.1vw, 16px);
+  }
+
+  .content-grid > .content-card:not(.skeleton-card):hover > .card-actions {
+    display: flex;
+    grid-column: 2;
+    grid-row: 2;
+    flex-wrap: wrap;
+    align-items: center;
+    padding: 8px 13px 14px;
+    margin: 0;
+  }
+
+  .content-grid > .content-card:not(.skeleton-card):hover > .watchlist-btn {
+    left: 9px;
+    right: auto;
+  }
+}
+
+/* Touch screens keep a stable, poster-only layout without hover expansion. */
+@media (hover: none), (max-width: 600px) {
+  .content-grid > .content-card:not(.skeleton-card) {
+    aspect-ratio: 2 / 3;
+    min-height: 0;
+  }
+}
+
+/* HERO SPACING — keep the fixed navigation above, not over, the hero content. */
+#dynamic-header {
+  margin-top: var(--nav-h);
+  height: clamp(460px, 64svh, 660px);
+  min-height: 460px;
+  max-height: 660px;
+  padding-top: 0;
+  padding-bottom: clamp(42px, 5.5vh, 64px);
+  background-position: center 38%;
+}
+
+#dynamic-header .header-content {
+  width: min(100% - 112px, 1320px);
+  max-width: 680px;
+  padding: 0;
+  margin-left: max(32px, calc((100vw - 1320px) / 2));
+}
+
+#dynamic-header .header-title {
+  font-size: clamp(42px, 5.4vw, 72px);
+  line-height: 1.02;
+}
+
+#dynamic-header .header-tagline {
+  max-width: 520px;
+}
+
+@media (max-width: 768px) {
+  #dynamic-header {
+    margin-top: var(--nav-h);
+    height: clamp(430px, 62svh, 540px);
+    min-height: 430px;
+    max-height: 540px;
+    padding-top: 0;
+    padding-bottom: 42px;
+    background-position: 58% center;
+  }
+
+  #dynamic-header .header-content {
+    width: calc(100% - 40px);
+    margin: 0 20px;
+    padding: 0;
+  }
+
+  #dynamic-header .header-title {
+    font-size: clamp(38px, 8vw, 58px);
+    line-height: 1.02;
+  }
+
+  #dynamic-header .header-tagline {
+    margin-bottom: 22px;
+    font-size: 13px;
+  }
+}
+
+@media (max-width: 480px) {
+  #dynamic-header {
+    height: clamp(410px, 66svh, 500px);
+    min-height: 410px;
+    max-height: 500px;
+    padding-bottom: 34px;
+    background-position: 61% center;
+  }
+
+  #dynamic-header .header-content {
+    width: calc(100% - 36px);
+    margin: 0 18px;
+  }
+
+  #dynamic-header .header-title {
+    font-size: clamp(36px, 9vw, 48px);
+  }
+
+  #dynamic-header .header-badge {
+    margin-bottom: 12px;
+  }
+
+  #dynamic-header .header-tagline {
+    margin-bottom: 18px;
+  }
+}
