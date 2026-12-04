@@ -4940,3 +4940,9 @@ html { overflow-x: hidden; }
     font-size: 11px;
   }
 }
+
+
+/* Compact resolution-only add-on choices */
+.direct-resolution-grid { grid-template-columns: repeat(auto-fill, minmax(88px, 112px)); justify-content: start; gap: 10px; }
+.direct-resolution-choice { width: auto; min-width: 88px; min-height: 42px; justify-content: center; padding: 9px 14px; text-align: center; border-radius: 6px; }
+.direct-resolution-choice .direct-addon-choice-name { font-size: 13px; }
