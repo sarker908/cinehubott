@@ -7,19 +7,30 @@
     'use strict';
 
     const STORAGE_KEY = 'ch_direct_addons_v1';
+    const BUILT_IN_ADDONS = [{
+        name: 'HdHub',
+        manifestUrl: "https://hdhub.thevolecitor.qzz.io/eyJ0b3Jib3giOiJ1bnNldCIsInF1YWxpdGllcyI6IjIxNjBwLDEwODBwLDcyMHAsNDgwcCIsInNvcnQiOiJkZXNjIiwiY2F0YWxvZ3MiOiJmZWF0dXJlZCxwb3B1bGFyIn0/manifest.json",
+        enabled: true,
+        builtIn: true,
+        description: 'Built-in movie and series streams from HdHub.'
+    }];
     const cache = new Map();
 
     function readAddons() {
         try {
             const value = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
-            return Array.isArray(value) ? value : [];
+            const saved = Array.isArray(value) ? value : [];
+            return BUILT_IN_ADDONS.map(builtin => {
+                const stored = saved.find(item => item.manifestUrl === builtin.manifestUrl);
+                return { ...builtin, enabled: stored ? stored.enabled !== false : true };
+            }).concat(saved.filter(item => !BUILT_IN_ADDONS.some(b => b.manifestUrl === item.manifestUrl)));
         } catch (_) {
-            return [];
+            return BUILT_IN_ADDONS.map(addon => ({ ...addon }));
         }
     }
 
     function writeAddons(addons) {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(addons));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(addons.map(({ description, builtIn, ...item }) => item)));
     }
 
     function cleanManifestUrl(value) {
@@ -66,7 +77,9 @@
             return readAddons().map(addon => ({
                 name: addon.name || addon.manifestUrl,
                 manifestUrl: addon.manifestUrl,
-                enabled: addon.enabled !== false
+                enabled: addon.enabled !== false,
+                builtIn: Boolean(addon.builtIn),
+                description: addon.description || ''
             }));
         },
 
@@ -100,8 +113,10 @@
 
         remove(manifestUrl) {
             const url = cleanManifestUrl(manifestUrl);
+            if (BUILT_IN_ADDONS.some(addon => addon.manifestUrl === url)) return false;
             writeAddons(readAddons().filter(addon => addon.manifestUrl !== url));
             cache.delete(url);
+            return true;
         },
 
         async refreshManifest(manifestUrl) {
@@ -180,6 +195,17 @@
                 try {
                     const manifest = await fetchManifest(addon.manifestUrl, false);
                     if (!supports(manifest, type)) return [];
+                    const prefixes = Array.isArray(manifest.idPrefixes) ? manifest.idPrefixes : [];
+                    let contentId = '';
+                    if (request.tmdbId && prefixes.includes('tmdb:')) {
+                        contentId = 'tmdb:' + String(request.tmdbId);
+                    } else if (request.imdbId && /^tt\\d+$/i.test(String(request.imdbId)) && prefixes.includes('tt')) {
+                        contentId = String(request.imdbId);
+                    }
+                    if (!contentId) return [];
+                    const itemId = type === 'series'
+                        ? contentId + ':' + Number(request.season) + ':' + Number(request.episode)
+                        : contentId;
                     const url = streamUrl(addonBase(addon.manifestUrl), type, itemId);
                     const payload = await fetchJson(url);
                     const streams = Array.isArray(payload.streams) ? payload.streams : [];
