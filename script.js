@@ -2190,18 +2190,19 @@ async function renderDirectSources(request, resumeSeconds, autoPlay = false) {
     directSourcesGrid.innerHTML = '';
     directSourcesSection.hidden = false;
 
-    // Keep only Full HD and 4K options, grouped under the add-on that returned them.
+    // Show only the highest-ranked stream from each add-on for each supported resolution.
+    // Stream results are already ranked by quality and playback format in StreamingManager.
     const visibleRecommendations = recommendations.map(recommendation => {
-        const streams = [];
-        const seen = new Set();
+        const bestByResolution = new Map();
         recommendation.streams.forEach(stream => {
             const quality = Number(stream.quality) || 0;
-            if (quality !== 1080 && quality < 2160) return;
-            const key = quality + ':' + stream.url;
-            if (seen.has(key)) return;
-            seen.add(key);
-            streams.push(stream);
+            const resolution = quality >= 2160 ? '4K' : quality === 1080 ? '1080p' : '';
+            if (!resolution || bestByResolution.has(resolution)) return;
+            bestByResolution.set(resolution, stream);
         });
+        const streams = ['4K', '1080p']
+            .map(resolution => bestByResolution.get(resolution))
+            .filter(Boolean);
         return { ...recommendation, streams, best: streams[0] || null };
     }).filter(recommendation => recommendation.streams.length);
 
