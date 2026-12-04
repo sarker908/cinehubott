@@ -655,7 +655,7 @@ function setupListeners() {
                 mountTitleStreamingOptions();
                 loadWatchProviders('tv', showId, activeDetailRequest);
                 const firstEpisode = seasonData.episodes?.[0];
-                if (firstEpisode && currentItem.imdb_id) {
+                if (firstEpisode) {
                     currentItem.episode = firstEpisode.episode_number;
                     currentItem.runtimeMin = firstEpisode.runtime || currentItem.runtimeMin;
                     renderSources(currentItem.imdb_id, 'tv', seasonNumber, firstEpisode.episode_number, currentItem.lastSource);
@@ -680,7 +680,6 @@ function setupListeners() {
         if ((episodeCard || playFirst) && currentItem?.media_type === 'tv') {
             const seasonNumber = Number(episodeCard?.dataset.tvSeasonNumber || currentItem.season || 1);
             const episodeNumber = Number(episodeCard?.dataset.tvEpisode || 1);
-            if (!currentItem.imdb_id) { notify('Streaming ID is unavailable for this series', 'warning'); return; }
             await loadEpisode(currentItem.showId || currentItem.id, currentItem.imdb_id, seasonNumber, episodeNumber, currentItem.lastSource);
             streamingInfo.querySelector('.title-streaming-options')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
@@ -744,11 +743,11 @@ function renderAddonManager() {
     listEl.innerHTML = addons.map(a => `
         <div class="addon-manager-row" data-url="${escHtml(a.manifestUrl)}">
             <input type="checkbox" class="amr-enabled" ${a.enabled ? 'checked' : ''} title="Enabled">
-            <span class="amr-name">${escHtml(a.name)}</span>
-            <span class="amr-url">${escHtml(a.manifestUrl)}</span>
+            <span class="amr-name">${escHtml(a.name)}${a.builtIn ? ' <small class="amr-built-in">BUILT-IN</small>' : ''}</span>
+            <span class="amr-url">${escHtml(a.description || a.manifestUrl)}</span>
             <button class="amr-refresh" title="Refresh manifest"><i class="fas fa-rotate"></i></button>
             <button class="amr-test" title="Test manifest">Test</button>
-            <button class="amr-remove" title="Remove"><i class="fas fa-trash"></i></button>
+            ${a.builtIn ? '' : '<button class="amr-remove" title="Remove"><i class="fas fa-trash"></i></button>'}
         </div>
     `).join('') || '<div class="sources-empty-msg">No addons configured.</div>';
 
@@ -757,7 +756,7 @@ function renderAddonManager() {
         row.querySelector('.amr-enabled').addEventListener('change', e => {
             window.CineHubDirectStreaming.AddonManager.toggle(url, e.target.checked);
         });
-        row.querySelector('.amr-remove').addEventListener('click', () => {
+        row.querySelector('.amr-remove')?.addEventListener('click', () => {
             window.CineHubDirectStreaming.AddonManager.remove(url);
             renderAddonManager();
         });
@@ -1571,14 +1570,12 @@ window.openMovieStream = async function(movieId) {
         loadWatchProviders('movie', movieId, requestId);
         if (imdb) {
             renderSources(imdb, 'movie', null, null, saved?.lastSource);
-            const resumeSeconds = (saved?.progress && movie.runtime) ? (saved.progress / 100) * movie.runtime * 60 : 0;
-            renderDirectSources({ imdbId:imdb, tmdbId:movie.id, type:'movie' }, resumeSeconds);
         } else {
-            directSourcesGrid.innerHTML = '<div class="sources-empty-msg">No IMDb ID is available for streaming sources.</div>';
-            directSourceCountBadge.textContent = 'Unavailable';
             sourcesGrid.innerHTML = '<div class="sources-empty-msg">No embedded sources are available for this title.</div>';
             sourceCountBadge.textContent = '0 players';
         }
+        const resumeSeconds = (saved?.progress && movie.runtime) ? (saved.progress / 100) * movie.runtime * 60 : 0;
+        renderDirectSources({ imdbId:imdb, tmdbId:movie.id, type:'movie' }, resumeSeconds);
     } catch(err) {
         if (requestId !== activeDetailRequest) return;
         console.error(err); notify('Failed to load movie details', 'error'); closeStreamingModal();
@@ -1608,15 +1605,17 @@ window.openTVEpisodes = async function(showId) {
         if (playbackTitleLabel) playbackTitleLabel.textContent = show.name || 'Series';
         mountTitleStreamingOptions();
         loadWatchProviders('tv', showId, requestId);
-        if (imdb && initialEpisode) {
-            renderSources(imdb, 'tv', seasonNumber, initialEpisode.episode_number, saved?.lastSource || null);
+        if (initialEpisode) {
+            if (imdb) renderSources(imdb, 'tv', seasonNumber, initialEpisode.episode_number, saved?.lastSource || null);
+            else {
+                sourcesGrid.innerHTML = '<div class="sources-empty-msg">No embedded sources are available for this series.</div>';
+                sourceCountBadge.textContent = '0 players';
+            }
             const resumeSeconds = (saved?.progress && currentItem.runtimeMin) ? (saved.progress / 100) * currentItem.runtimeMin * 60 : 0;
             renderDirectSources({ imdbId:imdb, tmdbId:show.id, type:'tv', season:seasonNumber, episode:initialEpisode.episode_number }, resumeSeconds);
         } else {
-            directSourcesGrid.innerHTML = '<div class="sources-empty-msg">Streaming sources are unavailable for this series.</div>';
+            directSourcesGrid.innerHTML = '<div class="sources-empty-msg">No episodes are available for this series.</div>';
             directSourceCountBadge.textContent = 'Unavailable';
-            sourcesGrid.innerHTML = '<div class="sources-empty-msg">No embedded sources are available for this series.</div>';
-            sourceCountBadge.textContent = '0 players';
         }
     } catch(err) {
         if (requestId !== activeDetailRequest) return;
@@ -1773,7 +1772,8 @@ async function loadEpisode(showId, imdb, season, episode, savedSource = null) {
             const overview = ep.overview || show.overview || 'No overview.';
             streamingInfo.innerHTML = buildStreamingInfo(show.poster_path, show.name, show.first_air_date?.slice(0,4), show.vote_average, `S${season} E${episode}`, overview, show.backdrop_path);
         }
-        renderSources(imdb, 'tv', season, episode, savedSource);
+        if (imdb) renderSources(imdb, 'tv', season, episode, savedSource);
+        else sourcesGrid.innerHTML = '<div class="sources-empty-msg">No embedded sources are available for this episode.</div>';
 
         const epRuntime = ep.runtime || show.episode_run_time?.[0] || null;
         const resumeSeconds = (saved?.progress && epRuntime) ? (saved.progress / 100) * epRuntime * 60 : 0;
