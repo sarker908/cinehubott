@@ -1548,11 +1548,6 @@ function createCard(item, type) {
         if (isMovie) window.openMovieStream(item.id);
         else window.openTVEpisodes(item.id);
     });
-    card.querySelector('.poster').addEventListener('click', () => {
-        if (isMovie) window.openMovieStream(item.id);
-        else window.openTVEpisodes(item.id);
-    });
-
     card.querySelector('.watchlist-btn').addEventListener('click', e => {
         e.stopPropagation();
         toggleWatchlist(item.id, type, item);
@@ -1638,7 +1633,7 @@ function resetPlaybackForNewTitle() {
     sourcesGrid.innerHTML = '';
     directSourcesGrid.innerHTML = '';
     directSourcesEmpty.style.display = 'none';
-    directSourceCountBadge.textContent = '';
+    if (directSourceCountBadge) directSourceCountBadge.textContent = '';
     sourceCountBadge.textContent = '';
 }
 function closePlaybackLayerVisualOnly() {
@@ -1766,7 +1761,7 @@ window.openTVEpisodes = async function(showId) {
             renderDirectSources({ imdbId:imdb, tmdbId:show.id, type:'tv', season:seasonNumber, episode:initialEpisode.episode_number }, resumeSeconds);
         } else {
             directSourcesGrid.innerHTML = '<div class="sources-empty-msg">No episodes are available for this series.</div>';
-            directSourceCountBadge.textContent = 'Unavailable';
+            if (directSourceCountBadge) directSourceCountBadge.textContent = 'Unavailable';
         }
     } catch(err) {
         if (requestId !== activeDetailRequest) return;
@@ -2213,7 +2208,7 @@ async function renderDirectSources(request, resumeSeconds, autoPlay = false) {
     const lookupSignal = directSourceAbortController.signal;
     directSourcesSection.hidden = false;
     directSourcesEmpty.style.display = 'none';
-    directSourceCountBadge.textContent = 'Checking…';
+    if (directSourceCountBadge) directSourceCountBadge.textContent = 'Checking…';
     directSourcesGrid.innerHTML = '<div class="direct-loading-heading" role="status" aria-live="polite"><i class="fas fa-spinner fa-spin" aria-hidden="true"></i> Checking add-on sources…</div>';
 
     let recommendations = [];
@@ -2255,7 +2250,7 @@ async function renderDirectSources(request, resumeSeconds, autoPlay = false) {
         .sort((a, b) => b.quality - a.quality);
 
     if (!resolutionGroups.length) {
-        directSourceCountBadge.textContent = '0 found';
+        if (directSourceCountBadge) directSourceCountBadge.textContent = '0 found';
         directSourcesEmpty.textContent = 'No streams with a recognized resolution were found for this title.';
         directSourcesEmpty.style.display = 'block';
         directPlayerWrap.style.display = 'none';
@@ -2263,7 +2258,7 @@ async function renderDirectSources(request, resumeSeconds, autoPlay = false) {
     }
 
     directSourcesEmpty.style.display = 'none';
-    directSourceCountBadge.textContent = resolutionGroups.length +
+    if (directSourceCountBadge) directSourceCountBadge.textContent = resolutionGroups.length +
         (resolutionGroups.length === 1 ? ' resolution' : ' resolutions');
 
     resolutionGroups.forEach(group => {
