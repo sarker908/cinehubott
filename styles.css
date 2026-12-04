@@ -4911,46 +4911,4 @@ html { overflow-x: hidden; }
 
 
 /* Add-on source loading preview, shaped like the real resolution cards */
-.direct-loading-preview { width: 100%; }
-.direct-loading-heading {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0 0 12px;
-  color: var(--text-muted);
-  font-size: 12px;
-}
-.direct-loading-heading i { color: var(--accent); }
-.direct-loading-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(125px, 1fr));
-  gap: 10px;
-}
-.direct-loading-card {
-  min-height: 104px;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 14px;
-  pointer-events: none;
-}
-.direct-loading-line {
-  display: block;
-  height: 9px;
-  border-radius: 5px;
-  background: linear-gradient(90deg, var(--surface2) 25%, var(--border) 50%, var(--surface2) 75%);
-  background-size: 200% 100%;
-  animation: direct-source-shimmer 1.25s ease-in-out infinite;
-}
-.direct-loading-line-title { width: 58%; height: 14px; }
-.direct-loading-line-meta { width: 76%; }
-.direct-loading-line-action { width: 44%; height: 7px; margin-top: 3px; }
-@keyframes direct-source-shimmer {
-  from { background-position: 100% 0; }
-  to { background-position: -100% 0; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .direct-loading-line { animation: none; }
 }
