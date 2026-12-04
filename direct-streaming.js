@@ -182,13 +182,8 @@
 
     const StreamingManager = {
         async getDirectStreams(request) {
-            if (!request || !request.imdbId) return [];
+            if (!request || (!request.imdbId && !request.tmdbId)) return [];
             const type = request.type === 'tv' ? 'series' : 'movie';
-            const imdbId = String(request.imdbId);
-            if (!/^tt\d+$/i.test(imdbId)) return [];
-            const itemId = type === 'series'
-                ? imdbId + ':' + Number(request.season) + ':' + Number(request.episode)
-                : imdbId;
 
             const addons = readAddons().filter(addon => addon.enabled !== false);
             const results = await Promise.all(addons.map(async addon => {
@@ -199,7 +194,7 @@
                     let contentId = '';
                     if (request.tmdbId && prefixes.includes('tmdb:')) {
                         contentId = 'tmdb:' + String(request.tmdbId);
-                    } else if (request.imdbId && /^tt\\d+$/i.test(String(request.imdbId)) && prefixes.includes('tt')) {
+                    } else if (request.imdbId && /^tt\d+$/i.test(String(request.imdbId)) && prefixes.includes('tt')) {
                         contentId = String(request.imdbId);
                     }
                     if (!contentId) return [];
