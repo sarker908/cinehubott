@@ -218,7 +218,7 @@
                     let contentId = '';
                     if (request.tmdbId && prefixes.includes('tmdb:')) {
                         contentId = 'tmdb:' + String(request.tmdbId);
-                    } else if (request.imdbId && /^tt\\d+$/i.test(String(request.imdbId)) && prefixes.includes('tt')) {
+                    } else if (request.imdbId && /^tt\d+$/i.test(String(request.imdbId)) && prefixes.includes('tt')) {
                         contentId = String(request.imdbId);
                     }
                     if (!contentId) return null;
