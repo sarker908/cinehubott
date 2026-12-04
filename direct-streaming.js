@@ -19,6 +19,12 @@
         enabled: true,
         builtIn: true,
         description: 'Built-in direct HTTP movie and series streams from NoTorrent.'
+    }, {
+        name: 'Showbox / FebBox',
+        manifestUrl: 'https://showbox.codiv.dpdns.org/manifest.json',
+        enabled: true,
+        builtIn: true,
+        description: 'Direct HTTP streams from your configured FebBox account.'
     }];
     const REMOVED_ADDON_URLS = [
         'https://pipe.boringways.workers.dev/manifest.json'
