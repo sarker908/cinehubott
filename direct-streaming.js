@@ -20,12 +20,6 @@
         builtIn: true,
         description: 'Built-in direct HTTP movie and series streams from NoTorrent.'
     }, {
-        name: 'Muvibox',
-        manifestUrl: 'https://muvibox.znzcloud.my.id/manifest.json',
-        enabled: true,
-        builtIn: true,
-        description: 'Built-in movie and series streams from Muvibox.'
-    }, {
         name: 'AcuAnime',
         manifestUrl: 'https://acuanime.pages.dev/c/qualities=1080p,720p|dub=1|sort=dub_first/manifest.json',
         enabled: true,
@@ -33,6 +27,7 @@
         description: 'Built-in dubbed anime streams, prioritizing 1080p and 720p sources.'
     }];
     const REMOVED_ADDON_URLS = [
+        'https://muvibox.znzcloud.my.id/manifest.json',
         'https://pipe.boringways.workers.dev/manifest.json',
         'https://showbox.codiv.dpdns.org/manifest.json'
     ];
