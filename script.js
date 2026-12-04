@@ -550,7 +550,7 @@ function setupListeners() {
             $$('[data-movie-endpoint]').forEach(b => b.classList.remove('active'));
             btn.classList.add('active');
             currentMovieEndpoint = btn.dataset.movieEndpoint;
-            moviePage = 1; movieQuery = ''; movieKeywordQuery = ''; movieFilters = {};
+            moviePage = 1; movieQuery = ''; movieKeywordQuery = ''; movieKeywordQuery = ''; movieFilters = {};
             resetSearchInput(movieSearch, movieSuggEl);
             resetStreamingPlatform(); // curated tabs exit platform/discover mode, same as Reset Filters
             if      (currentMovieEndpoint === 'imdb_top_250')      fetchImdbTop250();
@@ -565,7 +565,7 @@ function setupListeners() {
             $$('[data-tv-endpoint]').forEach(b => b.classList.remove('active'));
             btn.classList.add('active');
             currentTvEndpoint = btn.dataset.tvEndpoint;
-            tvPage = 1; tvQuery = ''; tvKeywordQuery = ''; tvFilters = {};
+            tvPage = 1; tvQuery = ''; tvKeywordQuery = ''; tvKeywordQuery = ''; tvFilters = {};
             resetSearchInput(tvSearch, tvSuggEl);
             resetStreamingPlatform(); // curated tabs exit platform/discover mode, same as Reset Filters
             fetchTVShows(currentTvEndpoint);
@@ -937,6 +937,7 @@ async function runSearch(section) {
     if (type === 'keyword') {
         if (isMovie) { movieKeywordQuery = q; movieQuery = ''; }
         else { tvKeywordQuery = q; tvQuery = ''; }
+        showLoading(isMovie ? movieLoading : tvLoading, isMovie ? movieGrid : tvGrid);
         await searchByKeyword(q, section);
     } else if (type === 'actor') {
         if (isMovie) movieKeywordQuery = '';
@@ -1316,8 +1317,8 @@ function selectStreamingPlatform(id) {
     localStorage.setItem(PLATFORM_STORAGE_KEY, id || '');
     updatePlatformButtonsUI(id);
 
-    moviePage = 1; movieQuery = ''; resetSearchInput(movieSearch, movieSuggEl); hideBackBtn('movie');
-    tvPage = 1;    tvQuery = '';    resetSearchInput(tvSearch, tvSuggEl);       hideBackBtn('tv');
+    moviePage = 1; movieQuery = ''; movieKeywordQuery = ''; resetSearchInput(movieSearch, movieSuggEl); hideBackBtn('movie');
+    tvPage = 1;    tvQuery = ''; tvKeywordQuery = ''; resetSearchInput(tvSearch, tvSuggEl);       hideBackBtn('tv');
 
     showLoading(movieLoading, movieGrid);
     showLoading(tvLoading, tvGrid);
@@ -1337,7 +1338,7 @@ function resetStreamingPlatform() {
 // ── FILTERS ───────────────────────────────────────────
 function applyMovieFilters() {
     movieFilters = { genre: movieGenre.value, year: movieYear.value, rating: movieRating.value, language: movieLanguage.value, ageRating: movieAgeRating.value, platform: movieFilters.platform };
-    movieQuery = ''; moviePage = 1;
+    movieQuery = ''; movieKeywordQuery = ''; moviePage = 1;
     resetSearchInput(movieSearch, movieSuggEl);
     showLoading(movieLoading, movieGrid);
     fetchMoviesDiscover();
@@ -1345,7 +1346,7 @@ function applyMovieFilters() {
 
 function resetMovieFilters() {
     movieGenre.value = ''; movieYear.value = ''; movieRating.value = '0'; movieLanguage.value = ''; movieAgeRating.value = '';
-    movieFilters = {}; movieQuery = ''; moviePage = 1;
+    movieFilters = {}; movieQuery = ''; movieKeywordQuery = ''; moviePage = 1;
     resetSearchInput(movieSearch, movieSuggEl);
     hideBackBtn('movie');
     resetStreamingPlatform(); // also clear any active platform selection (no extra fetch — reset already fetches below)
@@ -1355,7 +1356,7 @@ function resetMovieFilters() {
 
 function applyTVFilters() {
     tvFilters = { genre: tvGenre.value, year: tvYear.value, rating: tvRating.value, language: tvLanguage.value, ageRating: tvAgeRating.value, platform: tvFilters.platform };
-    tvQuery = ''; tvPage = 1;
+    tvQuery = ''; tvKeywordQuery = ''; tvPage = 1;
     resetSearchInput(tvSearch, tvSuggEl);
     showLoading(tvLoading, tvGrid);
     fetchTVDiscover();
@@ -1363,7 +1364,7 @@ function applyTVFilters() {
 
 function resetTVFilters() {
     tvGenre.value = ''; tvYear.value = ''; tvRating.value = '0'; tvLanguage.value = ''; tvAgeRating.value = '';
-    tvFilters = {}; tvQuery = ''; tvPage = 1;
+    tvFilters = {}; tvQuery = ''; tvKeywordQuery = ''; tvPage = 1;
     resetSearchInput(tvSearch, tvSuggEl);
     hideBackBtn('tv');
     resetStreamingPlatform(); // also clear any active platform selection (no extra fetch — reset already fetches below)
