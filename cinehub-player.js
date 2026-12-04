@@ -152,14 +152,29 @@
             this._loadStream(stream);
         }
 
-        _loadStream(stream) {
+        async _loadStream(stream) {
             this._destroyHls();
+            this._destroyShaka();
             const v=this.video;
             if(this.player)this.player.reset();else{v.pause();v.removeAttribute('src');v.load();}
             v.muted=false; // never force-mute a new stream — this was silently starving audio on some sources
             this._clearSubtitleTracks();
             this._populateSubtitleMenu(stream.subtitles);
             this._resetAudioMenu();
+
+            const isDash = stream.streamType === 'dash' || /\\.mpd(?:$|[?#])/i.test(stream.url || '') || /dash/i.test(stream.mimeType || '');
+            const isAdaptive = stream.streamType === 'hls' || isDash || /mpegurl/i.test(stream.mimeType || '');
+            if (isAdaptive && global.shaka && global.shaka.Player && global.shaka.Player.isBrowserSupported()) {
+                const loaded = await this._loadWithShaka(stream, isDash);
+                if (loaded) {
+                    this.activeSourceLabel = `${stream.provider}${stream.quality ? ' • ' + stream.quality + 'p' : ''}${stream.language ? ' • ' + stream.language : ''}`;
+                    this._showControls();
+                    this._startSilentAudioWatch();
+                    return;
+                }
+                // Shaka couldn't load this URL; continue with the existing
+                // HLS.js/native fallback rather than abandoning the source.
+            }
 
             if (stream.streamType === 'hls') {
                 if (v.canPlayType('application/vnd.apple.mpegurl')) {
@@ -240,6 +255,67 @@
             this.activeSourceLabel = `${stream.provider}${stream.quality ? ' • ' + stream.quality + 'p' : ''}${stream.language ? ' • ' + stream.language : ''}`;
             this._showControls(); // always start with controls visible on a fresh load
             this._startSilentAudioWatch();
+        }
+
+        async _loadWithShaka(stream, isDash) {
+            const v = this.video;
+            let player = null;
+            try {
+                player = new global.shaka.Player();
+                this.shakaPlayer = player;
+                await player.attach(v);
+                player.addEventListener('error', event => {
+                    const error = event.detail || event;
+                    if (error && error.severity === global.shaka.util.Error.Severity.CRITICAL) {
+                        this._handlePlaybackError();
+                    }
+                });
+                player.configure({
+                    streaming: { bufferingGoal: 30, rebufferingGoal: 2 },
+                    abr: { enabled: true }
+                });
+                await player.load(stream.url);
+                if (this.shakaPlayer !== player) return true;
+
+                const tracks = player.getVariantTracks().filter(t => t.height);
+                if (tracks.length) {
+                    const unique = [...new Map(tracks.map(t => [t.height, t])).values()].sort((a,b) => b.height-a.height);
+                    this.qualityMenu.innerHTML = '<button class="chp-menu-item chp-active" data-shaka-auto="1">Auto</button>' +
+                        unique.map(t => `<button class="chp-menu-item" data-shaka-track="${t.id}">${t.height}p</button>`).join('');
+                    this.qualityMenu.querySelector('[data-shaka-auto]').addEventListener('click', () => {
+                        player.configure({ abr: { enabled: true } });
+                        this.qualityMenu.querySelectorAll('.chp-menu-item').forEach(b => b.classList.remove('chp-active'));
+                        this.qualityMenu.querySelector('[data-shaka-auto]').classList.add('chp-active');
+                        this.qualityMenu.classList.remove('open');
+                    });
+                    this.qualityMenu.querySelectorAll('[data-shaka-track]').forEach(btn => btn.addEventListener('click', () => {
+                        player.configure({ abr: { enabled: false } });
+                        player.selectVariantTrack(tracks.find(t => String(t.id) === btn.dataset.shakaTrack), true);
+                        this.qualityMenu.querySelectorAll('.chp-menu-item').forEach(b => b.classList.remove('chp-active'));
+                        btn.classList.add('chp-active');
+                        this.qualityMenu.classList.remove('open');
+                    }));
+                }
+                if (this._resumeSeconds) {
+                    try { v.currentTime = this._resumeSeconds; } catch (e) {}
+                    this._resumeSeconds = 0;
+                }
+                const playResult = v.play();
+                playResult?.catch?.(() => {});
+                return true;
+            } catch (error) {
+                if (this.shakaPlayer === player) this.shakaPlayer = null;
+                if (player) { try { await player.destroy(); } catch (e) {} }
+                return false;
+            }
+        }
+
+        _destroyShaka() {
+            if (this.shakaPlayer) {
+                const player = this.shakaPlayer;
+                this.shakaPlayer = null;
+                try { player.destroy(); } catch (e) {}
+            }
         }
 
         // ── silent-video detection (section 17) ──
@@ -474,6 +550,7 @@
 
         destroy() {
             this._destroyHls();
+            this._destroyShaka();
             this._stopSilentAudioWatch();
             clearTimeout(this.controlsHideTimer);
             if (this._extSubtitleUrl) { URL.revokeObjectURL(this._extSubtitleUrl); this._extSubtitleUrl = null; }
