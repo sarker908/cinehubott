@@ -2190,62 +2190,45 @@ async function renderDirectSources(request, resumeSeconds, autoPlay = false) {
     directSourcesGrid.innerHTML = '';
     directSourcesSection.hidden = false;
 
-    // Show only the highest-ranked stream from each add-on for each supported resolution.
-    // Stream results are already ranked by quality and playback format in StreamingManager.
-    const visibleRecommendations = recommendations.map(recommendation => {
-        const bestByResolution = new Map();
-        recommendation.streams.forEach(stream => {
-            const quality = Number(stream.quality) || 0;
-            const resolution = quality >= 2160 ? '4K' : quality === 1080 ? '1080p' : '';
-            if (!resolution || bestByResolution.has(resolution)) return;
-            bestByResolution.set(resolution, stream);
-        });
-        const streams = ['4K', '1080p']
-            .map(resolution => bestByResolution.get(resolution))
-            .filter(Boolean);
-        return { ...recommendation, streams, best: streams[0] || null };
-    }).filter(recommendation => recommendation.streams.length);
+    // Keep every browser-playable stream returned by each add-on, already ranked best-first.
+    // The user selects only the add-on; the player automatically tests its streams in order.
+    const visibleRecommendations = recommendations
+        .map(recommendation => ({
+            ...recommendation,
+            streams: recommendation.streams || [],
+            best: recommendation.streams?.[0] || null
+        }))
+        .filter(recommendation => recommendation.streams.length);
 
     if (!visibleRecommendations.length) {
         directSourceCountBadge.textContent = '0 found';
-        directSourcesEmpty.textContent = 'No 1080p or 4K add-on streams were found for this title.';
+        directSourcesEmpty.textContent = 'No playable add-on sources were found for this title.';
         directSourcesEmpty.style.display = 'block';
         directPlayerWrap.style.display = 'none';
         return;
     }
 
     directSourcesEmpty.style.display = 'none';
-    const totalOptions = visibleRecommendations.reduce((total, item) => total + item.streams.length, 0);
-    directSourceCountBadge.textContent = totalOptions + (totalOptions === 1 ? ' stream' : ' streams');
+    directSourceCountBadge.textContent = visibleRecommendations.length +
+        (visibleRecommendations.length === 1 ? ' add-on' : ' add-ons');
 
     visibleRecommendations.forEach(recommendation => {
-        const group = document.createElement('section');
-        group.className = 'direct-addon-group';
-        const heading = document.createElement('div');
-        heading.className = 'direct-addon-heading';
-        heading.textContent = recommendation.provider || 'Add-on';
-        group.appendChild(heading);
-
-        const options = document.createElement('div');
-        options.className = 'direct-addon-options';
-        recommendation.streams.forEach(stream => {
-            const qualityLabel = Number(stream.quality) >= 2160 ? '4K' : '1080p';
-            const card = document.createElement('button');
-            card.type = 'button';
-            card.className = 'source-card direct-card direct-quality-card';
-            card.innerHTML = `
-                <div class="source-card-name">${escHtml(qualityLabel)}</div>
-                <div class="source-card-sub">${escHtml(recommendation.provider || 'Add-on')} · ${escHtml(stream.streamType.toUpperCase())}${stream.language ? ' · ' + escHtml(stream.language) : ''}</div>
-                <div class="source-card-cta"><i class="fas fa-play-circle"></i> Play</div>
-            `;
-            card.addEventListener('click', () => {
-                openPlaybackLayer();
-                loadDirectStreams([stream], 0, 0);
-            });
-            options.appendChild(card);
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'direct-addon-choice';
+        card.innerHTML = `
+            <span class="direct-addon-choice-name">${escHtml(recommendation.provider || 'Add-on')}</span>
+            <span class="direct-addon-choice-action"><i class="fas fa-play" aria-hidden="true"></i> Find best source</span>
+        `;
+        card.addEventListener('click', () => {
+            card.disabled = true;
+            card.classList.add('is-testing');
+            card.querySelector('.direct-addon-choice-action').innerHTML =
+                '<i class="fas fa-spinner fa-spin" aria-hidden="true"></i> Testing sources…';
+            openPlaybackLayer();
+            loadDirectStreams(recommendation.streams, 0, 0);
         });
-        group.appendChild(options);
-        directSourcesGrid.appendChild(group);
+        directSourcesGrid.appendChild(card);
     });
 
     if (autoPlay && visibleRecommendations.length) {
