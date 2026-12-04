@@ -11,8 +11,6 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9409585697534335"
      crossorigin="anonymous"></script>
-    <!-- hls.js — powers the CineHub direct-source player when native HLS isn't available -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.13/hls.min.js"></script>
 </head>
 <body>
 
@@ -376,10 +374,6 @@
 
             <div id="streaming-info" class="streaming-info"></div>
             <div id="source-options-parking" hidden>
-                <div class="sources-section" id="direct-sources-section">
-                    <div id="direct-sources-grid" class="sources-grid direct-resolution-grid"></div>
-                    <div id="direct-sources-empty" class="sources-empty-msg" style="display:none">No direct sources available for this title yet. Try an embedded player below.</div>
-                </div>
                 <div class="sources-section" id="embedded-sources-section">
                     <div class="sources-header"><h3><i class="fas fa-satellite-dish"></i> Embedded Players</h3><span id="source-count-badge" class="badge"></span></div>
                     <p class="sources-subtext">Choose a player to start playback.</p>
@@ -406,24 +400,6 @@
                 </button>
             </div>
 
-            <!-- DIRECT (addon) player — CineHub's own HTML5/hls.js player -->
-            <div id="direct-player-wrap" class="player-wrap" style="display:none">
-                <div class="player-top-bar">
-                    <span id="direct-now-playing-label">Now Playing</span>
-                    <button class="dev-diag-toggle" id="dev-diag-toggle" title="Diagnostics" style="display:none">
-                        <i class="fas fa-bug"></i>
-                    </button>
-                </div>
-                <div id="direct-player-container"></div>
-                <div class="player-meta">
-                    <span id="direct-active-source-name" class="source-name-badge"></span>
-                </div>
-                <div id="diagnostics-panel" class="diagnostics-panel" style="display:none">
-                    <div class="diagnostics-header">Addon diagnostics</div>
-                    <div id="diagnostics-panel-body" class="diagnostics-body"></div>
-                </div>
-            </div>
-
             <div id="player-wrap" class="player-wrap" style="display:none">
                 <div class="player-top-bar">
                     <span id="now-playing-label">Now Playing</span>
@@ -438,20 +414,6 @@
                     <span id="active-source-name" class="source-name-badge"></span>
                 </div>
             </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- DEVELOPER ADDON MANAGER (hidden unless dev mode is enabled — see CH_setDevMode) -->
-    <div id="addon-manager-modal" class="modal">
-        <div class="modal-box addon-manager-box">
-            <button class="modal-close close-addon-manager"><i class="fas fa-times"></i></button>
-            <h3><i class="fas fa-plug"></i> Direct Source Addons</h3>
-            <div id="addon-manager-list" class="addon-manager-list"></div>
-            <div class="addon-manager-add">
-                <input type="text" id="addon-manager-name" placeholder="Addon name">
-                <input type="text" id="addon-manager-url" placeholder="Manifest URL (.../manifest.json)">
-                <button id="addon-manager-add-btn" class="btn-watch">Add Addon</button>
             </div>
         </div>
     </div>
@@ -472,7 +434,6 @@
                 <a href="#" id="footer-watchlist">Watchlist</a>
                 <a href="#" id="footer-continue">Continue Watching</a>
                 <a href="#" id="footer-stats">Statistics</a>
-                <a href="#" id="footer-addon-manager"><i class="fas fa-plug" aria-hidden="true"></i> Add-ons</a>
             </div>
             <div class="footer-copy">
                 <p id="footer-dev-trigger">Powered by NS &copy; <span id="current-year"></span> CineHub</p>
@@ -480,8 +441,6 @@
         </div>
     </footer>
 
-    <script src="direct-streaming.js"></script>
-    <script src="cinehub-player.js"></script>
     <script src="script.js"></script>
     <script>
         // Mirror backgroundImage set by script.js onto .header-bg for Ken Burns
