@@ -154,7 +154,7 @@
 
         async _loadStream(stream) {
             this._destroyHls();
-            this._destroyShaka();
+            await this._destroyShaka();
             const v=this.video;
             if(this.player)this.player.reset();else{v.pause();v.removeAttribute('src');v.load();}
             v.muted=false; // never force-mute a new stream — this was silently starving audio on some sources
@@ -310,11 +310,11 @@
             }
         }
 
-        _destroyShaka() {
+        async _destroyShaka() {
             if (this.shakaPlayer) {
                 const player = this.shakaPlayer;
                 this.shakaPlayer = null;
-                try { player.destroy(); } catch (e) {}
+                try { await player.destroy(); } catch (e) {}
             }
         }
 
