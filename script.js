@@ -2148,7 +2148,29 @@ function loadDirectStreams(streams, startIndex, resumeSeconds) {
     if (!directPlayer) {
         directPlayer = new window.CineHubPlayer(directPlayerContainer, {
             onAllFailed: () => {
-                notify('All direct sources failed. Return to details and choose an embedded player.', 'warning');
+                // If every add-on stream fails, automatically fall back to the
+                // first usable legacy streaming source, in the existing SOURCES order.
+                if (!currentItem || activePlaybackMode !== 'direct') return;
+                const fallbackSource = SOURCES.find(source => {
+                    try {
+                        return !!source.getUrl(
+                            currentItem.imdb_id,
+                            currentItem.media_type,
+                            currentItem.season,
+                            currentItem.episode,
+                            currentItem.id
+                        );
+                    } catch (error) {
+                        console.warn('Fallback source URL failed:', source.name, error);
+                        return false;
+                    }
+                });
+                if (fallbackSource) {
+                    notify('Add-on streams failed. Switching to ' + getEmbeddedSourceLabel(fallbackSource) + '…', 'warning');
+                    playSource(fallbackSource, currentItem.id, { autoStart: true });
+                } else {
+                    notify('Add-on streams failed and no fallback source is available for this title.', 'error');
+                }
             },
             onProgress: (t, d) => {
                 if (!currentItem || !d) return;
@@ -2188,7 +2210,7 @@ function getEmbeddedSourceLabel(source) {
     return index >= 0 ? `Source ${index + 1}` : 'Source';
 }
 
-function playSource(source, tmdbId) {
+function playSource(source, tmdbId, { autoStart = false } = {}) {
     if (!currentItem) return;
     const displayLabel = getEmbeddedSourceLabel(source);
     activePlaybackMode = 'embedded';
@@ -2221,6 +2243,20 @@ function playSource(source, tmdbId) {
     playerWrap.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     // Save to continue watching
     saveContinue(currentItem, source.name);
+
+    // For an automatic add-on failure fallback, load the selected legacy
+    // source after the iframe facade is mounted. The delayed navigation keeps
+    // the third-party page outside the original click's user-activation window.
+    if (autoStart) {
+        const expectedSource = source;
+        setTimeout(() => {
+            if (pendingPlayback?.source === expectedSource &&
+                activePlaybackMode === 'embedded' &&
+                activeEmbeddedSource === expectedSource) {
+                window.loadPendingSource();
+            }
+        }, 100);
+    }
 }
 
 // Actually loads the iframe for the pending source. Only runs on an
