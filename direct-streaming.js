@@ -13,6 +13,12 @@
         enabled: true,
         builtIn: true,
         description: 'Built-in movie and series streams from PenguPlay.'
+    }, {
+        name: 'NoTorrent',
+        manifestUrl: 'https://addon.notorrent2.workers.dev/manifest.json',
+        enabled: true,
+        builtIn: true,
+        description: 'Built-in direct HTTP movie and series streams from NoTorrent.'
     }];
     const LEGACY_BUILT_IN_URLS = [
         'https://hdhub.thevolecitor.qzz.io/eyJ0b3Jib3giOiJ1bnNldCIsInF1YWxpdGllcyI6IjIxNjBwLDEwODBwLDcyMHAsNDgwcCIsInNvcnQiOiJkZXNjIiwiY2F0YWxvZ3MiOiJmZWF0dXJlZCxwb3B1bGFyIn0/manifest.json'
@@ -184,18 +190,24 @@
         };
     }
 
+    function rankStreams(streams) {
+        return streams.sort((a, b) =>
+            (b.quality || 0) - (a.quality || 0) ||
+            (a.streamType === b.streamType ? 0 : a.streamType === 'hls' ? -1 : 1)
+        );
+    }
+
     const StreamingManager = {
-        async getDirectStreams(request) {
+        async getRecommendedStreams(request) {
             if (!request || (!request.imdbId && !request.tmdbId)) return [];
             const type = request.type === 'tv' ? 'series' : 'movie';
-
             const addons = readAddons().filter(addon => addon.enabled !== false);
+
             const results = await Promise.all(addons.map(async addon => {
                 try {
                     const manifest = await fetchManifest(addon.manifestUrl, false);
-                    if (!supports(manifest, type)) return [];
-                    // Stremio manifests may declare ID prefixes either at the
-                    // top level or on the stream resource itself.
+                    if (!supports(manifest, type)) return null;
+
                     const streamResource = (manifest.resources || []).find(resource =>
                         resource && typeof resource === 'object' && resource.name === 'stream'
                     );
@@ -206,34 +218,36 @@
                     let contentId = '';
                     if (request.tmdbId && prefixes.includes('tmdb:')) {
                         contentId = 'tmdb:' + String(request.tmdbId);
-                    } else if (request.imdbId && /^tt\d+$/i.test(String(request.imdbId)) && prefixes.includes('tt')) {
+                    } else if (request.imdbId && /^tt\\d+$/i.test(String(request.imdbId)) && prefixes.includes('tt')) {
                         contentId = String(request.imdbId);
                     }
-                    if (!contentId) return [];
+                    if (!contentId) return null;
+
                     const itemId = type === 'series'
                         ? contentId + ':' + Number(request.season) + ':' + Number(request.episode)
                         : contentId;
-                    const url = streamUrl(addonBase(addon.manifestUrl), type, itemId);
-                    const payload = await fetchJson(url);
-                    const streams = Array.isArray(payload.streams) ? payload.streams : [];
-                    return streams
+                    const payload = await fetchJson(streamUrl(addonBase(addon.manifestUrl), type, itemId));
+                    const streams = rankStreams((Array.isArray(payload.streams) ? payload.streams : [])
                         .map(stream => normalizeStream(stream, manifest.name || addon.name))
-                        .filter(Boolean)
-                        .map(stream => ({ ...stream, provider: stream.provider || manifest.name || addon.name }));
+                        .filter(Boolean));
+                    if (!streams.length) return null;
+                    return {
+                        provider: manifest.name || addon.name,
+                        streams,
+                        best: streams[0]
+                    };
                 } catch (error) {
                     console.warn('CineHub addon failed:', addon.name, error.message);
-                    return [];
+                    return null;
                 }
             }));
 
-            const unique = new Map();
-            results.flat().forEach(stream => {
-                if (!unique.has(stream.url)) unique.set(stream.url, stream);
-            });
-            return [...unique.values()].sort((a, b) =>
-                (b.quality || 0) - (a.quality || 0) ||
-                (a.streamType === b.streamType ? 0 : a.streamType === 'hls' ? -1 : 1)
-            );
+            return results.filter(Boolean);
+        },
+
+        async getDirectStreams(request) {
+            const groups = await this.getRecommendedStreams(request);
+            return groups.flatMap(group => group.streams);
         }
     };
 
