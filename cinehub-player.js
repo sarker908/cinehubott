@@ -215,9 +215,17 @@
                     return;
                 }
             } else {
-                const cleanUrl=String(stream.url||'').split('?')[0].toLowerCase();
-                const mime=cleanUrl.endsWith('.webm')?'video/webm':(cleanUrl.endsWith('.ogg')||cleanUrl.endsWith('.ogv'))?'video/ogg':'video/mp4';
-                if(this.player)this.player.src({src:stream.url,type:mime});else v.src=stream.url;
+                // Use a MIME type only when the add-on declared one we
+                // recognize or the URL has a known extension. Guessing MP4
+                // breaks MKV/extensionless signed URLs and can trigger the
+                // browser's generic "media could not be loaded" error.
+                if (this.player) {
+                    const source = { src: stream.url };
+                    if (stream.mimeType) source.type = stream.mimeType;
+                    this.player.src(source);
+                } else {
+                    v.src = stream.url;
+                }
                 this.qualityMenu.innerHTML = '<div class="chp-menu-item chp-menu-disabled">Auto</div>';
                 v.addEventListener('loadedmetadata', () => this._populateNativeAudioMenu(), { once: true });
             }
