@@ -647,8 +647,9 @@ function setupListeners() {
     streamingInfo?.addEventListener('click', async event => {
         const play = event.target.closest('[data-movie-detail-play]');
         if (play) {
-            const target = sourcesGrid?.closest('.sources-section');
-            target?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            if (currentItem?.media_type === 'movie' && SOURCES[0]) {
+                playSource(SOURCES[0], currentItem.id, true);
+            }
             return;
         }
         const related = event.target.closest('[data-related-movie]');
@@ -706,7 +707,7 @@ function setupListeners() {
         if ((episodeCard || playFirst) && currentItem?.media_type === 'tv') {
             const seasonNumber = Number(episodeCard?.dataset.tvSeasonNumber || currentItem.season || 1);
             const episodeNumber = Number(episodeCard?.dataset.tvEpisode || 1);
-            await loadEpisode(currentItem.showId || currentItem.id, currentItem.imdb_id, seasonNumber, episodeNumber, currentItem.lastSource);
+            await loadEpisode(currentItem.showId || currentItem.id, currentItem.imdb_id, seasonNumber, episodeNumber, currentItem.lastSource, true);
             streamingInfo.querySelector('.title-streaming-options')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
     });
@@ -1721,10 +1722,10 @@ window.changeSeason = async function(showId, imdb, seasonNum, savedSource) {
 
 window.playEpisode = async function(showId, imdb, season, episode, savedSource = null) {
     closeModal(episodeModal);
-    await loadEpisode(showId, imdb, season, episode, savedSource);
+    await loadEpisode(showId, imdb, season, episode, savedSource, true);
 };
 
-async function loadEpisode(showId, imdb, season, episode, savedSource = null) {
+async function loadEpisode(showId, imdb, season, episode, savedSource = null, autoPlayFirstSource = false) {
     const wasPlaybackOpen = !!playbackLayer?.classList.contains('is-open');
     const previousPlaybackMode = activePlaybackMode;
     const previousEmbeddedSource = activeEmbeddedSource;
@@ -1782,7 +1783,10 @@ async function loadEpisode(showId, imdb, season, episode, savedSource = null) {
         // update-in-place, don't reload the whole website / bounce back to details (rule #16)
         // Keep the player layer open while moving between episodes.
         // Reuse the selected embedded provider when possible.
-        if (wasPlaybackOpen) {
+        if (autoPlayFirstSource && imdb && SOURCES[0]) {
+            playSource(SOURCES[0], showId, true);
+            episodeNavBar.style.display = 'flex';
+        } else if (wasPlaybackOpen) {
             openPlaybackLayer();
             episodeNavBar.style.display = 'flex';
             if (previousPlaybackMode === 'embedded' && previousEmbeddedSource) {
@@ -2050,7 +2054,7 @@ function getEmbeddedSourceLabel(source) {
     return index >= 0 ? `Source ${index + 1}` : 'Source';
 }
 
-function playSource(source, tmdbId) {
+function playSource(source, tmdbId, autoLoad = false) {
     if (!currentItem) return;
     const displayLabel = getEmbeddedSourceLabel(source);
     activePlaybackMode = 'embedded';
@@ -2079,6 +2083,9 @@ function playSource(source, tmdbId) {
     // Save to continue watching
     saveContinue(currentItem, source.name);
 
+    // Primary Play actions start Source 1 immediately. Manual source-card
+    // selections keep the click-to-load facade.
+    if (autoLoad) window.loadPendingSource();
 }
 
 // Actually loads the iframe for the pending source. Only runs on an
