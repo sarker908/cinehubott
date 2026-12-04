@@ -2214,49 +2214,66 @@ async function renderDirectSources(request, resumeSeconds, autoPlay = false) {
     directSourcesGrid.innerHTML = '';
     directSourcesSection.hidden = false;
 
-    // Keep every browser-playable stream returned by each add-on, already ranked best-first.
-    // The user selects only the add-on; the player automatically tests its streams in order.
-    const visibleRecommendations = recommendations
-        .map(recommendation => ({
-            ...recommendation,
-            streams: recommendation.streams || [],
-            best: recommendation.streams?.[0] || null
+    // Combine streams from every enabled add-on into resolution groups.
+    // A resolution card therefore tries all matching add-on sources in one fallback chain.
+    const allStreams = recommendations.flatMap(recommendation =>
+        (recommendation.streams || []).map(stream => ({
+            ...stream,
+            provider: stream.provider || recommendation.provider || 'Add-on'
         }))
-        .filter(recommendation => recommendation.streams.length);
+    );
+    const resolutionLabels = { 2160: '4K', 1440: '1440p', 1080: '1080p', 720: '720p', 576: '576p', 480: '480p', 360: '360p' };
+    const resolutionGroups = Object.entries(resolutionLabels)
+        .map(([quality, label]) => ({
+            quality: Number(quality),
+            label,
+            streams: allStreams.filter(stream => Number(stream.quality) === Number(quality))
+                .sort((a, b) =>
+                    (a.streamType === b.streamType ? 0 : a.streamType === 'hls' ? -1 : 1)
+                )
+        }))
+        .filter(group => group.streams.length)
+        .sort((a, b) => b.quality - a.quality);
 
-    if (!visibleRecommendations.length) {
+    if (!resolutionGroups.length) {
         directSourceCountBadge.textContent = '0 found';
-        directSourcesEmpty.textContent = 'No playable add-on sources were found for this title.';
+        directSourcesEmpty.textContent = 'No streams with a recognized resolution were found for this title.';
         directSourcesEmpty.style.display = 'block';
         directPlayerWrap.style.display = 'none';
         return;
     }
 
     directSourcesEmpty.style.display = 'none';
-    directSourceCountBadge.textContent = visibleRecommendations.length +
-        (visibleRecommendations.length === 1 ? ' add-on' : ' add-ons');
+    directSourceCountBadge.textContent = resolutionGroups.length +
+        (resolutionGroups.length === 1 ? ' resolution' : ' resolutions');
 
-    visibleRecommendations.forEach(recommendation => {
+    resolutionGroups.forEach(group => {
+        const addonNames = [...new Set(group.streams.map(stream => stream.provider))];
         const card = document.createElement('button');
         card.type = 'button';
-        card.className = 'direct-addon-choice';
+        card.className = 'direct-addon-choice direct-resolution-choice';
         card.innerHTML = `
-            <span class="direct-addon-choice-name">${escHtml(recommendation.provider || 'Add-on')}</span>
-            <span class="direct-addon-choice-action"><i class="fas fa-play" aria-hidden="true"></i> Find best source</span>
+            <span class="direct-addon-choice-name">${group.label}</span>
+            <span class="direct-addon-choice-action">${group.streams.length} sources · ${addonNames.length} add-ons</span>
         `;
         card.addEventListener('click', () => {
-            card.disabled = true;
+            directSourcesGrid.querySelectorAll('.direct-addon-choice').forEach(choice => {
+                choice.disabled = true;
+                choice.classList.remove('is-testing');
+            });
             card.classList.add('is-testing');
             card.querySelector('.direct-addon-choice-action').innerHTML =
-                '<i class="fas fa-spinner fa-spin" aria-hidden="true"></i> Testing sources…';
+                '<i class="fas fa-spinner fa-spin" aria-hidden="true"></i> Trying sources…';
             openPlaybackLayer();
-            loadDirectStreams(recommendation.streams, 0, 0);
+            loadDirectStreams(group.streams, 0, 0);
         });
         directSourcesGrid.appendChild(card);
     });
 
-    if (autoPlay && visibleRecommendations.length) {
-        loadDirectStreams([visibleRecommendations[0].best], 0, resumeSeconds || 0);
+    // When continuing an already-open direct session, resume using the
+    // highest available resolution and retain every source at that level.
+    if (autoPlay && resolutionGroups.length) {
+        loadDirectStreams(resolutionGroups[0].streams, 0, resumeSeconds || 0);
     }
 }
 function loadDirectStreams(streams, startIndex, resumeSeconds) {
