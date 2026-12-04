@@ -168,9 +168,9 @@
         const rawType = String(stream.type || '').toLowerCase().trim();
         const pathAndQuery = url.pathname + url.search;
         const isHls = rawType.includes('hls') || rawType.includes('mpegurl') || /\.m3u8(?:$|\?)/i.test(pathAndQuery);
-        // CineHub's player supports HLS and browser-playable progressive media.
-        // DASH manifests and torrent/infoHash-only streams are not passed to it.
-        if (rawType.includes('dash') || /\.mpd(?:$|\?)/i.test(pathAndQuery)) return null;
+        // DASH is supported through Shaka Player. Torrent/infoHash-only
+        // entries have no HTTP media URL and are rejected by the URL checks above.
+        const isDash = rawType.includes('dash') || /\.mpd(?:$|\?)/i.test(pathAndQuery);
 
         // Preserve only known, browser-relevant MIME types. Do not guess MP4
         // for signed/extensionless URLs: the server's Content-Type must decide.
@@ -196,8 +196,8 @@
             url: url.href,
             provider: String(addonName || 'Direct source').slice(0, 90),
             quality,
-            streamType: isHls ? 'hls' : 'file',
-            mimeType: isHls ? 'application/x-mpegURL' : mimeType,
+            streamType: isHls ? 'hls' : isDash ? 'dash' : 'file',
+            mimeType: isHls ? 'application/x-mpegURL' : isDash ? 'application/dash+xml' : mimeType,
             language: String(language).slice(0, 32),
             subtitles
         };
