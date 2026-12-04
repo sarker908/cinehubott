@@ -1541,7 +1541,13 @@ function createCard(item, type) {
         </div>
     `;
 
-    // Fix 4 — clicking poster opens stream/episodes
+    // Open the title details when any non-action area of the card is clicked.
+    // Keep watchlist, similar, cast, and genre controls independent.
+    card.addEventListener('click', event => {
+        if (event.target.closest('button, .clickable-genre, a')) return;
+        if (isMovie) window.openMovieStream(item.id);
+        else window.openTVEpisodes(item.id);
+    });
     card.querySelector('.poster').addEventListener('click', () => {
         if (isMovie) window.openMovieStream(item.id);
         else window.openTVEpisodes(item.id);
