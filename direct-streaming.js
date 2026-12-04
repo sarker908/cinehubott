@@ -25,6 +25,12 @@
         enabled: true,
         builtIn: true,
         description: 'Built-in movie and series streams from Muvibox.'
+    }, {
+        name: 'AcuAnime',
+        manifestUrl: 'https://acuanime.pages.dev/c/qualities=1080p,720p|dub=1|sort=dub_first/manifest.json',
+        enabled: true,
+        builtIn: true,
+        description: 'Built-in dubbed anime streams, prioritizing 1080p and 720p sources.'
     }];
     const REMOVED_ADDON_URLS = [
         'https://pipe.boringways.workers.dev/manifest.json',
