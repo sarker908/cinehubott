@@ -19,13 +19,10 @@
         enabled: true,
         builtIn: true,
         description: 'Built-in direct HTTP movie and series streams from NoTorrent.'
-    }, {
-        name: 'Pipe',
-        manifestUrl: 'https://pipe.boringways.workers.dev/manifest.json',
-        enabled: true,
-        builtIn: true,
-        description: 'Optional provider. Configure authorized sources in Pipe before enabling.'
     }];
+    const REMOVED_ADDON_URLS = [
+        'https://pipe.boringways.workers.dev/manifest.json'
+    ];
     const LEGACY_BUILT_IN_URLS = [
         'https://hdhub.thevolecitor.qzz.io/eyJ0b3Jib3giOiJ1bnNldCIsInF1YWxpdGllcyI6IjIxNjBwLDEwODBwLDcyMHAsNDgwcCIsInNvcnQiOiJkZXNjIiwiY2F0YWxvZ3MiOiJmZWF0dXJlZCxwb3B1bGFyIn0/manifest.json'
     ];
@@ -35,7 +32,7 @@
         try {
             const value = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
             const saved = (Array.isArray(value) ? value : [])
-                .filter(item => item && !LEGACY_BUILT_IN_URLS.includes(item.manifestUrl));
+                .filter(item => item && !LEGACY_BUILT_IN_URLS.includes(item.manifestUrl) && !REMOVED_ADDON_URLS.includes(item.manifestUrl));
             return BUILT_IN_ADDONS.map(builtin => {
                 const stored = saved.find(item => item.manifestUrl === builtin.manifestUrl);
                 return { ...builtin, enabled: stored ? stored.enabled !== false : builtin.enabled !== false };
