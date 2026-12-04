@@ -23,44 +23,139 @@
         _buildDom() {
             this.container.innerHTML = `
                 <div class="chp-root" tabindex="-1">
-                    <video class="video-js vjs-big-play-centered chp-video" controls playsinline webkit-playsinline preload="metadata"><p class="vjs-no-js">Please enable JavaScript to play this video.</p></video>
-                    <div class="chp-state chp-loading" style="display:none"><div class="chp-spinner"></div><div class="chp-state-label">Finding best source…</div></div>
-                    <div class="chp-state chp-error" style="display:none"><i class="fas fa-triangle-exclamation"></i><div class="chp-state-label">Playback failed</div></div>
-                    <div class="chp-extra-controls" aria-label="Additional playback options">
-                        <div class="chp-menu-wrap"><button class="chp-btn chp-quality-btn" title="Quality"><i class="fas fa-gear"></i></button><div class="chp-menu chp-quality-menu"></div></div>
-                        <div class="chp-menu-wrap"><button class="chp-btn chp-cc-btn" title="Subtitles"><i class="fas fa-closed-captioning"></i></button><div class="chp-menu chp-cc-menu"></div></div>
-                        <div class="chp-menu-wrap"><button class="chp-btn chp-audio-btn" title="Audio track" style="display:none"><i class="fas fa-headphones"></i></button><div class="chp-menu chp-audio-menu"></div></div>
-                        <button class="chp-btn chp-fullscreen" title="Fullscreen"><i class="fas fa-expand"></i></button>
+                    <video class="chp-video" playsinline webkit-playsinline></video>
+                    <div class="chp-state chp-loading" style="display:none">
+                        <div class="chp-spinner"></div>
+                        <div class="chp-state-label">Finding best source…</div>
                     </div>
-                </div>`;
-            this.root=this.container.querySelector('.chp-root');this.video=this.container.querySelector('.chp-video');
-            this.loadingEl=this.container.querySelector('.chp-loading');this.errorEl=this.container.querySelector('.chp-error');
-            this.qualityBtn=this.container.querySelector('.chp-quality-btn');this.qualityMenu=this.container.querySelector('.chp-quality-menu');
-            this.ccBtn=this.container.querySelector('.chp-cc-btn');this.ccMenu=this.container.querySelector('.chp-cc-menu');
-            this.audioBtn=this.container.querySelector('.chp-audio-btn');this.audioMenu=this.container.querySelector('.chp-audio-menu');
-            this.fsBtn=this.container.querySelector('.chp-fullscreen');
-            this.player=typeof global.videojs==='function'?global.videojs(this.video,{
-                controls:true,fluid:false,responsive:true,playbackRates:[0.5,0.75,1,1.25,1.5,2],
-                controlBar:{pictureInPictureToggle:true,playbackRateMenuButton:true,fullscreenToggle:false,volumePanel:{inline:false}},
-                userActions:{hotkeys:true},html5:{vhs:{overrideNative:false}}
-            }):null;
-            if(!this.player)this.video.controls=true;
+                    <div class="chp-state chp-error" style="display:none">
+                        <i class="fas fa-triangle-exclamation"></i>
+                        <div class="chp-state-label">Playback failed</div>
+                    </div>
+                    <div class="chp-controls">
+                        <div class="chp-progress-row">
+                            <input type="range" class="chp-seek" min="0" max="1000" value="0" step="1">
+                        </div>
+                        <div class="chp-controls-row">
+                            <button class="chp-btn chp-play" title="Play/Pause"><i class="fas fa-play"></i></button>
+                            <span class="chp-time">0:00 / 0:00</span>
+                            <button class="chp-btn chp-mute" title="Mute"><i class="fas fa-volume-high"></i></button>
+                            <input type="range" class="chp-volume" min="0" max="1" step="0.05" value="1">
+                            <span class="chp-spacer"></span>
+                            <div class="chp-menu-wrap">
+                                <button class="chp-btn chp-speed-btn" title="Playback speed">1x</button>
+                                <div class="chp-menu chp-speed-menu"></div>
+                            </div>
+                            <div class="chp-menu-wrap">
+                                <button class="chp-btn chp-quality-btn" title="Quality"><i class="fas fa-gear"></i></button>
+                                <div class="chp-menu chp-quality-menu"></div>
+                            </div>
+                            <div class="chp-menu-wrap">
+                                <button class="chp-btn chp-cc-btn" title="Subtitles"><i class="fas fa-closed-captioning"></i></button>
+                                <div class="chp-menu chp-cc-menu"></div>
+                            </div>
+                            <div class="chp-menu-wrap">
+                                <button class="chp-btn chp-audio-btn" title="Audio track" style="display:none"><i class="fas fa-headphones"></i></button>
+                                <div class="chp-menu chp-audio-menu"></div>
+                            </div>
+                            <button class="chp-btn chp-pip" title="Picture in picture"><i class="fas fa-clone"></i></button>
+                            <button class="chp-btn chp-fullscreen" title="Fullscreen"><i class="fas fa-expand"></i></button>
+                        </div>
+                    </div>
+                </div>
+            `;
+            this.root      = this.container.querySelector('.chp-root');
+            this.video     = this.container.querySelector('.chp-video');
+            this.loadingEl = this.container.querySelector('.chp-loading');
+            this.errorEl   = this.container.querySelector('.chp-error');
+            this.seekEl    = this.container.querySelector('.chp-seek');
+            this.playBtn   = this.container.querySelector('.chp-play');
+            this.timeEl    = this.container.querySelector('.chp-time');
+            this.muteBtn   = this.container.querySelector('.chp-mute');
+            this.volumeEl  = this.container.querySelector('.chp-volume');
+            this.speedBtn  = this.container.querySelector('.chp-speed-btn');
+            this.speedMenu = this.container.querySelector('.chp-speed-menu');
+            this.qualityBtn= this.container.querySelector('.chp-quality-btn');
+            this.qualityMenu = this.container.querySelector('.chp-quality-menu');
+            this.ccBtn     = this.container.querySelector('.chp-cc-btn');
+            this.ccMenu    = this.container.querySelector('.chp-cc-menu');
+            this.audioBtn  = this.container.querySelector('.chp-audio-btn');
+            this.audioMenu = this.container.querySelector('.chp-audio-menu');
+            this.pipBtn    = this.container.querySelector('.chp-pip');
+            this.fsBtn     = this.container.querySelector('.chp-fullscreen');
+
             this._wireEvents();
+            this._buildSpeedMenu();
         }
 
         _wireEvents() {
-            const v=this.video;const on=(name,fn)=>this.player?this.player.on(name,fn):v.addEventListener(name,fn);
-            on('loadstart',()=>this._setLoading(true));on('waiting',()=>this._setLoading(true));
-            on('playing',()=>this._setLoading(false));on('canplay',()=>this._setLoading(false));
-            on('timeupdate',()=>this._onTimeUpdate());on('durationchange',()=>this._onTimeUpdate());
-            on('ended',()=>{if(this.opts.onEnded)this.opts.onEnded();});on('error',()=>this._handlePlaybackError());
-            this.fsBtn.addEventListener('click',()=>this.toggleFullscreen());
-            [this.qualityBtn,this.ccBtn,this.audioBtn].forEach(btn=>btn.addEventListener('click',e=>{
-                e.stopPropagation();const menu=btn.nextElementSibling;if(!menu)return;
-                const opened=menu.classList.contains('open');this.container.querySelectorAll('.chp-menu.open').forEach(m=>m.classList.remove('open'));
-                if(!opened)menu.classList.add('open');
-            }));
-            document.addEventListener('click',e=>{if(this.container.contains(e.target)&&!e.target.closest('.chp-menu-wrap'))this.container.querySelectorAll('.chp-menu.open').forEach(m=>m.classList.remove('open'));});
+            const v = this.video;
+
+            this.playBtn.addEventListener('click', () => this.togglePlay());
+            v.addEventListener('click', () => this.togglePlay());
+            v.addEventListener('play',  () => { this._setPlayIcon(true); this._showControls(); });
+            v.addEventListener('pause', () => { this._setPlayIcon(false); this._showControls(true); });
+
+            v.addEventListener('loadstart', () => this._setLoading(true));
+            v.addEventListener('waiting',   () => this._setLoading(true));
+            v.addEventListener('playing',   () => this._setLoading(false));
+            v.addEventListener('canplay',   () => this._setLoading(false));
+
+            v.addEventListener('timeupdate', () => this._onTimeUpdate());
+            v.addEventListener('durationchange', () => this._onTimeUpdate());
+            v.addEventListener('volumechange', () => {
+                this.muteBtn.innerHTML = `<i class="fas fa-volume-${v.muted || v.volume === 0 ? 'xmark' : 'high'}"></i>`;
+            });
+            v.addEventListener('ended', () => { if (this.opts.onEnded) this.opts.onEnded(); });
+            v.addEventListener('error', () => this._handlePlaybackError());
+
+            this.seekEl.addEventListener('input', () => {
+                if (!isFinite(v.duration)) return;
+                v.currentTime = (this.seekEl.value / 1000) * v.duration;
+            });
+
+            this.muteBtn.addEventListener('click', () => { v.muted = !v.muted; });
+            this.volumeEl.addEventListener('input', () => {
+                v.volume = parseFloat(this.volumeEl.value);
+                v.muted = v.volume === 0;
+            });
+
+            this.pipBtn.addEventListener('click', async () => {
+                try {
+                    if (document.pictureInPictureElement) await document.exitPictureInPicture();
+                    else if (v.requestPictureInPicture) await v.requestPictureInPicture();
+                } catch (e) { /* PiP unsupported/blocked — non-fatal */ }
+            });
+
+            this.fsBtn.addEventListener('click', () => this.toggleFullscreen());
+            document.addEventListener('fullscreenchange', () => this._onFullscreenChange());
+            document.addEventListener('webkitfullscreenchange', () => this._onFullscreenChange());
+
+            [this.speedBtn, this.qualityBtn, this.ccBtn, this.audioBtn].forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const menu = btn.nextElementSibling;
+                    const wasOpen = menu.classList.contains('open');
+                    this.container.querySelectorAll('.chp-menu.open').forEach(m => m.classList.remove('open'));
+                    if (!wasOpen) menu.classList.add('open');
+                });
+            });
+            document.addEventListener('click', () => {
+                this.container.querySelectorAll('.chp-menu.open').forEach(m => m.classList.remove('open'));
+            });
+
+            // auto-hide controls while playing — mouse for desktop, touch for mobile
+            this.root.addEventListener('mousemove', () => this._showControls());
+            this.root.addEventListener('mouseleave', () => this._maybeHideControls());
+            this.root.addEventListener('touchstart', () => {
+                // First tap just reveals controls instead of immediately toggling
+                // play/pause underneath a finger, which felt glitchy on mobile.
+                if (!this.root.classList.contains('chp-controls-visible')) {
+                    this._showControls();
+                } else {
+                    this._showControls();
+                }
+            }, { passive: true });
         }
 
         toggleFullscreen() {
@@ -72,7 +167,7 @@
             const el = this.root;
             const request = el.requestFullscreen || el.webkitRequestFullscreen;
             if (request) {
-                const result=request.call(el); result?.catch?.(()=>{});
+                request.call(el).catch?.(() => {});
             } else if (this.video.webkitEnterFullscreen) {
                 // iOS Safari doesn't support Fullscreen API on arbitrary elements —
                 // only the <video> element itself supports native fullscreen there.
@@ -86,6 +181,21 @@
             const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
             this.root.classList.toggle('chp-fullscreen-active', isFs);
             this.fsBtn.innerHTML = `<i class="fas fa-${isFs ? 'compress' : 'expand'}"></i>`;
+        }
+
+        _buildSpeedMenu() {
+            const speeds = [0.5, 0.75, 1, 1.25, 1.5, 2];
+            this.speedMenu.innerHTML = speeds.map(s => `<button class="chp-menu-item${s === 1 ? ' chp-active' : ''}" data-speed="${s}">${s}x</button>`).join('');
+            this.speedMenu.querySelectorAll('.chp-menu-item').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const s = parseFloat(btn.dataset.speed);
+                    this.video.playbackRate = s;
+                    this.speedBtn.textContent = s + 'x';
+                    this.speedMenu.querySelectorAll('.chp-menu-item').forEach(b => b.classList.remove('chp-active'));
+                    btn.classList.add('chp-active');
+                    this.speedMenu.classList.remove('open');
+                });
+            });
         }
 
         _setPlayIcon(isPlaying) {
@@ -114,14 +224,16 @@
         }
 
         _onTimeUpdate() {
-            const v=this.video;if(!isFinite(v.duration)||v.duration<=0)return;
-            if(this.opts.onProgress)this.opts.onProgress(v.currentTime,v.duration);
+            const v = this.video;
+            if (!isFinite(v.duration) || v.duration <= 0) return;
+            this.seekEl.value = Math.round((v.currentTime / v.duration) * 1000);
+            this.timeEl.textContent = `${fmtTime(v.currentTime)} / ${fmtTime(v.duration)}`;
+            if (this.opts.onProgress) this.opts.onProgress(v.currentTime, v.duration);
         }
 
         togglePlay() {
-            const paused=this.player?this.player.paused():this.video.paused;
-            if(paused){const result=this.player?this.player.play():this.video.play();result?.catch?.(()=>{});}
-            else if(this.player)this.player.pause();else this.video.pause();
+            if (this.video.paused) this.video.play().catch(() => {});
+            else this.video.pause();
         }
 
         // ── loading a ranked list of direct streams ──
@@ -152,44 +264,21 @@
             this._loadStream(stream);
         }
 
-        async _loadStream(stream) {
+        _loadStream(stream) {
             this._destroyHls();
-            await this._destroyShaka();
-            const v=this.video;
-            if(this.player)this.player.reset();else{v.pause();v.removeAttribute('src');v.load();}
-            v.muted=false; // never force-mute a new stream — this was silently starving audio on some sources
+            const v = this.video;
+            v.removeAttribute('src');
+            v.muted = false; // never force-mute a new stream — this was silently starving audio on some sources
             this._clearSubtitleTracks();
             this._populateSubtitleMenu(stream.subtitles);
             this._resetAudioMenu();
-
-            const isDash = stream.streamType === 'dash' || /\.mpd(?:$|[?#])/i.test(stream.url || '') || /dash/i.test(stream.mimeType || '');
-            const isAdaptive = stream.streamType === 'hls' || isDash || /mpegurl/i.test(stream.mimeType || '');
-            if (isAdaptive && global.shaka && global.shaka.Player && global.shaka.Player.isBrowserSupported()) {
-                const loaded = await this._loadWithShaka(stream, isDash);
-                if (loaded) {
-                    this.activeSourceLabel = `${stream.provider}${stream.quality ? ' • ' + stream.quality + 'p' : ''}${stream.language ? ' • ' + stream.language : ''}`;
-                    this._showControls();
-                    this._startSilentAudioWatch();
-                    return;
-                }
-                // Shaka couldn't load this URL; continue with the existing
-                // HLS.js/native fallback rather than abandoning the source.
-            }
-
-            if (stream.streamType === 'dash') {
-                // DASH requires Shaka (native HTML5 video does not play .mpd).
-                // If Shaka is unavailable or rejects the manifest, move to the
-                // next returned direct source instead of treating the manifest as a video file.
-                this._handlePlaybackError();
-                return;
-            }
 
             if (stream.streamType === 'hls') {
                 if (v.canPlayType('application/vnd.apple.mpegurl')) {
                     // native HLS (Safari/iOS) — audio track switching there goes
                     // through the standard AudioTrackList API, not hls.js.
-                    if(this.player)this.player.src({src:stream.url,type:'application/x-mpegURL'});else v.src=stream.url;
-                    v.addEventListener('loadedmetadata',()=>this._populateNativeAudioMenu(),{once:true});
+                    v.src = stream.url;
+                    v.addEventListener('loadedmetadata', () => this._populateNativeAudioMenu(), { once: true });
                 } else if (global.Hls && global.Hls.isSupported()) {
                     const hls = new global.Hls({ maxBufferLength: 30 });
                     this.hls = hls;
@@ -238,24 +327,14 @@
                     return;
                 }
             } else {
-                // Use a MIME type only when the add-on declared one we
-                // recognize or the URL has a known extension. Guessing MP4
-                // breaks MKV/extensionless signed URLs and can trigger the
-                // browser's generic "media could not be loaded" error.
-                if (this.player) {
-                    const source = { src: stream.url };
-                    if (stream.mimeType) source.type = stream.mimeType;
-                    this.player.src(source);
-                } else {
-                    v.src = stream.url;
-                }
+                v.src = stream.url;
                 this.qualityMenu.innerHTML = '<div class="chp-menu-item chp-menu-disabled">Auto</div>';
                 v.addEventListener('loadedmetadata', () => this._populateNativeAudioMenu(), { once: true });
             }
 
             const onReady = () => {
                 if (this._resumeSeconds) { v.currentTime = this._resumeSeconds; this._resumeSeconds = 0; }
-                const playResult=this.player?this.player.play():v.play();playResult?.catch?.(()=>{}); // autoplay may be blocked — user can hit play
+                v.play().catch(() => {}); // autoplay may be blocked — user can hit play
                 v.removeEventListener('loadedmetadata', onReady);
             };
             v.addEventListener('loadedmetadata', onReady);
@@ -263,67 +342,6 @@
             this.activeSourceLabel = `${stream.provider}${stream.quality ? ' • ' + stream.quality + 'p' : ''}${stream.language ? ' • ' + stream.language : ''}`;
             this._showControls(); // always start with controls visible on a fresh load
             this._startSilentAudioWatch();
-        }
-
-        async _loadWithShaka(stream, isDash) {
-            const v = this.video;
-            let player = null;
-            try {
-                player = new global.shaka.Player();
-                this.shakaPlayer = player;
-                await player.attach(v);
-                player.addEventListener('error', event => {
-                    const error = event.detail || event;
-                    if (error && error.severity === global.shaka.util.Error.Severity.CRITICAL) {
-                        this._handlePlaybackError();
-                    }
-                });
-                player.configure({
-                    streaming: { bufferingGoal: 30, rebufferingGoal: 2 },
-                    abr: { enabled: true }
-                });
-                await player.load(stream.url);
-                if (this.shakaPlayer !== player) return true;
-
-                const tracks = player.getVariantTracks().filter(t => t.height);
-                if (tracks.length) {
-                    const unique = [...new Map(tracks.map(t => [t.height, t])).values()].sort((a,b) => b.height-a.height);
-                    this.qualityMenu.innerHTML = '<button class="chp-menu-item chp-active" data-shaka-auto="1">Auto</button>' +
-                        unique.map(t => `<button class="chp-menu-item" data-shaka-track="${t.id}">${t.height}p</button>`).join('');
-                    this.qualityMenu.querySelector('[data-shaka-auto]').addEventListener('click', () => {
-                        player.configure({ abr: { enabled: true } });
-                        this.qualityMenu.querySelectorAll('.chp-menu-item').forEach(b => b.classList.remove('chp-active'));
-                        this.qualityMenu.querySelector('[data-shaka-auto]').classList.add('chp-active');
-                        this.qualityMenu.classList.remove('open');
-                    });
-                    this.qualityMenu.querySelectorAll('[data-shaka-track]').forEach(btn => btn.addEventListener('click', () => {
-                        player.configure({ abr: { enabled: false } });
-                        player.selectVariantTrack(tracks.find(t => String(t.id) === btn.dataset.shakaTrack), true);
-                        this.qualityMenu.querySelectorAll('.chp-menu-item').forEach(b => b.classList.remove('chp-active'));
-                        btn.classList.add('chp-active');
-                        this.qualityMenu.classList.remove('open');
-                    }));
-                }
-                if (this._resumeSeconds) {
-                    try { v.currentTime = this._resumeSeconds; } catch (e) {}
-                    this._resumeSeconds = 0;
-                }
-                const playResult = v.play();
-                playResult?.catch?.(() => {});
-                return true;
-            } catch (error) {
-                if (this.shakaPlayer === player) this.shakaPlayer = null;
-                if (player) { try { await player.destroy(); } catch (e) {} }
-                return false;
-            }
-        }
-
-        async _destroyShaka() {
-            if (this.shakaPlayer) {
-                const player = this.shakaPlayer;
-                this.shakaPlayer = null;
-                try { await player.destroy(); } catch (e) {}
-            }
         }
 
         // ── silent-video detection (section 17) ──
@@ -549,8 +567,8 @@
             });
         }
 
-        currentTime() { return this.player?(this.player.currentTime()||0):(this.video?.currentTime||0); }
-        duration() { return this.player?(this.player.duration()||0):(this.video?.duration||0); }
+        currentTime() { return this.video?.currentTime || 0; }
+        duration() { return this.video?.duration || 0; }
 
         _destroyHls() {
             if (this.hls) { try { this.hls.destroy(); } catch (e) {} this.hls = null; }
@@ -558,12 +576,14 @@
 
         destroy() {
             this._destroyHls();
-            this._destroyShaka();
             this._stopSilentAudioWatch();
             clearTimeout(this.controlsHideTimer);
             if (this._extSubtitleUrl) { URL.revokeObjectURL(this._extSubtitleUrl); this._extSubtitleUrl = null; }
-            if(this.player&&!this.player.isDisposed()){this.player.dispose();this.player=null;}
-            else if(this.video){this.video.pause();this.video.removeAttribute('src');this.video.load();}
+            if (this.video) {
+                this.video.pause();
+                this.video.removeAttribute('src');
+                this.video.load();
+            }
             this.container.innerHTML = '';
         }
     }
