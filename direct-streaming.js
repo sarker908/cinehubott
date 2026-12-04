@@ -79,11 +79,16 @@
     function supports(manifest, type) {
         const types = Array.isArray(manifest.types) ? manifest.types : [];
         const resources = Array.isArray(manifest.resources) ? manifest.resources : [];
-        return resources.some(resource =>
+        // Stremio's standard TV type is "series", but some compatible
+        // manifests use "tv". Accept either spelling for TV catalogues.
+        const acceptedTypes = type === 'series' ? ['series', 'tv'] : [type];
+        const manifestSupportsType = acceptedTypes.some(value => types.includes(value));
+        const resourceSupportsType = resources.some(resource =>
             resource === 'stream' ||
             (resource && resource.name === 'stream' &&
-             (!Array.isArray(resource.types) || resource.types.includes(type)))
-        ) && types.includes(type);
+             (!Array.isArray(resource.types) || acceptedTypes.some(value => resource.types.includes(value))))
+        );
+        return resourceSupportsType && manifestSupportsType;
     }
 
     const AddonManager = {
