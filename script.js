@@ -214,8 +214,8 @@ let activePlaybackMode = null; // 'direct' or 'embedded'
 let activeEmbeddedSource = null; // source selected by the viewer
 
 // ── STATE ────────────────────────────────────────────
-let moviePage = 1, movieTotalPages = 1, movieResults = [], movieQuery = '', movieKeywordQuery = '', movieFilters = {}, currentMovieEndpoint = 'movie/now_playing';
-let tvPage    = 1, tvTotalPages    = 1, tvResults    = [], tvQuery    = '', tvKeywordQuery = '', tvFilters    = {}, currentTvEndpoint    = 'tv/airing_today';
+let moviePage = 1, movieTotalPages = 1, movieResults = [], movieQuery = '', movieKeywordQuery = '', movieKeywordId = null, movieFilters = {}, currentMovieEndpoint = 'movie/now_playing';
+let tvPage    = 1, tvTotalPages    = 1, tvResults    = [], tvQuery    = '', tvKeywordQuery = '', tvKeywordId = null, tvFilters    = {}, currentTvEndpoint    = 'tv/airing_today';
 let watchlist        = JSON.parse(localStorage.getItem('ch_watchlist') || '[]');
 let continueWatching = JSON.parse(localStorage.getItem('ch_continue')  || '[]');
 let currentItem      = null;
@@ -892,6 +892,10 @@ function chooseSuggestion(el, sourceSection) {
     const input = targetSection === 'tv' ? tvSearch : movieSearch;
     const suggEl = sourceSection === 'nav' ? navSearchSuggEl : sourceSection === 'tv' ? tvSuggEl : movieSuggEl;
     input.value = name;
+    if (type === 'keyword') {
+        if (targetSection === 'tv') tvKeywordId = Number(id);
+        else movieKeywordId = Number(id);
+    }
     suggEl.style.display = 'none';
     if (sourceSection === 'nav') {
         navSearchPanel.classList.remove('open');
@@ -938,7 +942,8 @@ async function runSearch(section) {
         if (isMovie) { movieKeywordQuery = q; movieQuery = ''; }
         else { tvKeywordQuery = q; tvQuery = ''; }
         showLoading(isMovie ? movieLoading : tvLoading, isMovie ? movieGrid : tvGrid);
-        await searchByKeyword(q, section);
+        const keywordId = isMovie ? movieKeywordId : tvKeywordId;
+        await searchByKeyword(q, section, false, keywordId);
     } else if (type === 'actor') {
         if (isMovie) movieKeywordQuery = '';
         else tvKeywordQuery = '';
@@ -1099,17 +1104,22 @@ async function fetchMovies(endpoint, more = false) {
     finally { hideLoading(movieLoading, movieGrid); }
 }
 
-async function searchByKeyword(query, section, more = false) {
+async function searchByKeyword(query, section, more = false, selectedKeywordId = null) {
     const isMovie = section === 'movie';
     const grid = isMovie ? movieGrid : tvGrid;
     const loading = isMovie ? movieLoading : tvLoading;
     try {
         if (!more) {
-            if (isMovie) { moviePage = 1; movieKeywordQuery = query; }
-            else { tvPage = 1; tvKeywordQuery = query; }
+            if (isMovie) { moviePage = 1; movieKeywordQuery = query; movieKeywordId = selectedKeywordId || null; }
+            else { tvPage = 1; tvKeywordQuery = query; tvKeywordId = selectedKeywordId || null; }
         }
-        const keywordData = await api('search/keyword', { query, page: 1 });
-        const keywords = (keywordData.results || []).slice(0, 5);
+        let keywords;
+        if (selectedKeywordId) {
+            keywords = [{ id: selectedKeywordId, name: query }];
+        } else {
+            const keywordData = await api('search/keyword', { query, page: 1 });
+            keywords = (keywordData.results || []).slice(0, 5);
+        }
         if (!keywords.length) {
             if (isMovie) { movieTotalPages = 1; renderMovies([], !more); }
             else { tvTotalPages = 1; renderTV([], !more); }
@@ -1409,7 +1419,7 @@ async function loadMoreMovies() {
     moviePage++;
     movieLoadMore.innerHTML = '<span>Loading…</span>';
     movieLoadMore.disabled = true;
-    if      (movieKeywordQuery)                             await searchByKeyword(movieKeywordQuery, 'movie', true);
+    if      (movieKeywordQuery)                             await searchByKeyword(movieKeywordQuery, 'movie', true, movieKeywordId);
     else if (movieQuery)                                    await fetchMovieSearch(movieQuery, true);
     else if (Object.keys(movieFilters).length)              await fetchMoviesDiscover(true);
     else if (currentMovieEndpoint === 'imdb_top_250')       await fetchImdbTop250(true);
@@ -1424,7 +1434,7 @@ async function loadMoreTV() {
     tvPage++;
     tvLoadMore.innerHTML = '<span>Loading…</span>';
     tvLoadMore.disabled = true;
-    if (tvKeywordQuery)                     await searchByKeyword(tvKeywordQuery, 'tv', true);
+    if (tvKeywordQuery)                     await searchByKeyword(tvKeywordQuery, 'tv', true, tvKeywordId);
     else if (tvQuery)                       await fetchTVSearch(tvQuery, true);
     else if (Object.keys(tvFilters).length) await fetchTVDiscover(true);
     else                                    await fetchTVSorted(currentTvEndpoint, true);
