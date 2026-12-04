@@ -4802,3 +4802,19 @@ html { overflow-x: hidden; }
 
 /* Built-in addon marker in the developer addon manager */
 .amr-built-in { display:inline-block; margin-left:8px; color:var(--accent2); font-size:9px; font-weight:700; letter-spacing:1px; vertical-align:middle; }
+
+
+/* Public add-on access and visible direct-source feedback */
+#footer-addon-manager {
+  display: inline !important;
+  cursor: pointer;
+}
+#direct-sources-section[hidden] { display: none !important; }
+#direct-sources-empty {
+  color: var(--text-dim);
+  line-height: 1.6;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: rgba(255,255,255,.025);
+}
