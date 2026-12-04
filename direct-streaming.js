@@ -8,18 +8,22 @@
 
     const STORAGE_KEY = 'ch_direct_addons_v1';
     const BUILT_IN_ADDONS = [{
-        name: 'HdHub',
-        manifestUrl: "https://hdhub.thevolecitor.qzz.io/eyJ0b3Jib3giOiJ1bnNldCIsInF1YWxpdGllcyI6IjIxNjBwLDEwODBwLDcyMHAsNDgwcCIsInNvcnQiOiJkZXNjIiwiY2F0YWxvZ3MiOiJmZWF0dXJlZCxwb3B1bGFyIn0/manifest.json",
+        name: 'PenguPlay',
+        manifestUrl: 'https://pengu.uk/%7B%22auth_token%22%3A%222W_OdIOwszBMoONoyc8Zmntc2XxT9-dVdow394564yc%22%7D/manifest.json',
         enabled: true,
         builtIn: true,
-        description: 'Built-in movie and series streams from HdHub.'
+        description: 'Built-in movie and series streams from PenguPlay.'
     }];
+    const LEGACY_BUILT_IN_URLS = [
+        'https://hdhub.thevolecitor.qzz.io/eyJ0b3Jib3giOiJ1bnNldCIsInF1YWxpdGllcyI6IjIxNjBwLDEwODBwLDcyMHAsNDgwcCIsInNvcnQiOiJkZXNjIiwiY2F0YWxvZ3MiOiJmZWF0dXJlZCxwb3B1bGFyIn0/manifest.json'
+    ];
     const cache = new Map();
 
     function readAddons() {
         try {
             const value = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
-            const saved = Array.isArray(value) ? value : [];
+            const saved = (Array.isArray(value) ? value : [])
+                .filter(item => item && !LEGACY_BUILT_IN_URLS.includes(item.manifestUrl));
             return BUILT_IN_ADDONS.map(builtin => {
                 const stored = saved.find(item => item.manifestUrl === builtin.manifestUrl);
                 return { ...builtin, enabled: stored ? stored.enabled !== false : true };
@@ -190,7 +194,15 @@
                 try {
                     const manifest = await fetchManifest(addon.manifestUrl, false);
                     if (!supports(manifest, type)) return [];
-                    const prefixes = Array.isArray(manifest.idPrefixes) ? manifest.idPrefixes : [];
+                    // Stremio manifests may declare ID prefixes either at the
+                    // top level or on the stream resource itself.
+                    const streamResource = (manifest.resources || []).find(resource =>
+                        resource && typeof resource === 'object' && resource.name === 'stream'
+                    );
+                    const prefixes = [
+                        ...(Array.isArray(manifest.idPrefixes) ? manifest.idPrefixes : []),
+                        ...(Array.isArray(streamResource?.idPrefixes) ? streamResource.idPrefixes : [])
+                    ];
                     let contentId = '';
                     if (request.tmdbId && prefixes.includes('tmdb:')) {
                         contentId = 'tmdb:' + String(request.tmdbId);
