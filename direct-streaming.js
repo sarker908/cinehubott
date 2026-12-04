@@ -22,7 +22,7 @@
     }, {
         name: 'Pipe',
         manifestUrl: 'https://pipe.boringways.workers.dev/manifest.json',
-        enabled: false,
+        enabled: true,
         builtIn: true,
         description: 'Optional provider. Configure authorized sources in Pipe before enabling.'
     }];
