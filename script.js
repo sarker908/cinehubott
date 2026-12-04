@@ -2074,51 +2074,65 @@ async function renderDirectSources(request, resumeSeconds, autoPlay = false) {
     directSourcesGrid.innerHTML = '';
     directSourcesSection.hidden = false;
 
-    if (!recommendations.length) {
+    // Keep only Full HD and 4K options, grouped under the add-on that returned them.
+    const visibleRecommendations = recommendations.map(recommendation => {
+        const streams = [];
+        const seen = new Set();
+        recommendation.streams.forEach(stream => {
+            const quality = Number(stream.quality) || 0;
+            if (quality !== 1080 && quality < 2160) return;
+            const key = quality + ':' + stream.url;
+            if (seen.has(key)) return;
+            seen.add(key);
+            streams.push(stream);
+        });
+        return { ...recommendation, streams, best: streams[0] || null };
+    }).filter(recommendation => recommendation.streams.length);
+
+    if (!visibleRecommendations.length) {
         directSourceCountBadge.textContent = '0 found';
-        directSourcesEmpty.textContent = 'No recommended add-on links were found for this title.';
+        directSourcesEmpty.textContent = 'No 1080p or 4K add-on streams were found for this title.';
         directSourcesEmpty.style.display = 'block';
         directPlayerWrap.style.display = 'none';
         return;
     }
 
     directSourcesEmpty.style.display = 'none';
-    directSourceCountBadge.textContent = recommendations.length + (recommendations.length === 1 ? ' add-on' : ' add-ons');
+    const totalOptions = visibleRecommendations.reduce((total, item) => total + item.streams.length, 0);
+    directSourceCountBadge.textContent = totalOptions + (totalOptions === 1 ? ' stream' : ' streams');
 
-    recommendations.forEach(recommendation => {
-        // Render each actual resolution as its own source-level card.
-        // Provider labels and "Best match" badges are intentionally omitted.
-        const qualityOptions = [];
-        const seenOptions = new Set();
+    visibleRecommendations.forEach(recommendation => {
+        const group = document.createElement('section');
+        group.className = 'direct-addon-group';
+        const heading = document.createElement('div');
+        heading.className = 'direct-addon-heading';
+        heading.textContent = recommendation.provider || 'Add-on';
+        group.appendChild(heading);
+
+        const options = document.createElement('div');
+        options.className = 'direct-addon-options';
         recommendation.streams.forEach(stream => {
-            const quality = Number(stream.quality) || 0;
-            const key = quality ? 'quality:' + quality : 'url:' + stream.url;
-            if (seenOptions.has(key)) return;
-            seenOptions.add(key);
-            qualityOptions.push(stream);
-        });
-        qualityOptions.forEach(stream => {
-            const qualityLabel = Number(stream.quality) > 0
-                ? Number(stream.quality) + 'p'
-                : stream.streamType.toUpperCase();
+            const qualityLabel = Number(stream.quality) >= 2160 ? '4K' : '1080p';
             const card = document.createElement('button');
             card.type = 'button';
             card.className = 'source-card direct-card direct-quality-card';
             card.innerHTML = `
                 <div class="source-card-name">${escHtml(qualityLabel)}</div>
-                <div class="source-card-sub">${escHtml(stream.streamType.toUpperCase())}${stream.language ? ' · ' + escHtml(stream.language) : ''}</div>
+                <div class="source-card-sub">${escHtml(recommendation.provider || 'Add-on')} · ${escHtml(stream.streamType.toUpperCase())}${stream.language ? ' · ' + escHtml(stream.language) : ''}</div>
                 <div class="source-card-cta"><i class="fas fa-play-circle"></i> Play</div>
             `;
             card.addEventListener('click', () => {
                 openPlaybackLayer();
                 loadDirectStreams([stream], 0, 0);
             });
-            directSourcesGrid.appendChild(card);
+            options.appendChild(card);
         });
+        group.appendChild(options);
+        directSourcesGrid.appendChild(group);
     });
 
-    if (autoPlay && recommendations.length) {
-        loadDirectStreams([recommendations[0].best], 0, resumeSeconds || 0);
+    if (autoPlay && visibleRecommendations.length) {
+        loadDirectStreams([visibleRecommendations[0].best], 0, resumeSeconds || 0);
     }
 }
 function loadDirectStreams(streams, startIndex, resumeSeconds) {
