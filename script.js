@@ -2246,40 +2246,6 @@ async function fetchSubtitleCuesForCurrentItem(lang) {
     return [];
 }
 
-// ── Subtitle search for the DIRECT (custom) player ──
-// Converts the same Subdl-sourced cues into a real WebVTT track so the
-// native <video> element can render them via <track>, instead of the
-// wall-clock overlay hack the embedded/iframe player has to use.
-const SUBDL_LANG_CODES = {
-    'English': 'EN', 'Hindi': 'HI', 'Spanish': 'ES', 'French': 'FR', 'Arabic': 'AR', 'German': 'DE'
-};
-
-async function searchDirectPlayerSubtitles(langLabel) {
-    const code = SUBDL_LANG_CODES[langLabel] || langLabel;
-    const cues = await fetchSubtitleCuesForCurrentItem(code);
-    if (!cues.length) return null;
-    const vtt = cuesToVTT(cues);
-    const blob = new Blob([vtt], { type: 'text/vtt' });
-    return URL.createObjectURL(blob);
-}
-
-function cuesToVTT(cues) {
-    let out = 'WEBVTT\n\n';
-    cues.forEach((c, i) => {
-        out += `${i + 1}\n${msToVttTime(c.start)} --> ${msToVttTime(c.end)}\n${c.text}\n\n`;
-    });
-    return out;
-}
-
-function msToVttTime(ms) {
-    ms = Math.max(0, ms);
-    const h = Math.floor(ms / 3600000);
-    const m = Math.floor((ms % 3600000) / 60000);
-    const s = Math.floor((ms % 60000) / 1000);
-    const rem = Math.floor(ms % 1000);
-    return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${String(rem).padStart(3, '0')}`;
-}
-
 async function loadSubtitles() {
     if (!currentItem) return;
     const btn = $('load-subtitle-btn');
