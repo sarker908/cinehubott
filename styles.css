@@ -4841,3 +4841,25 @@ html { overflow-x: hidden; }
   font-size: 11px;
 }
 .addon-link-card .source-card-name { color: var(--text); }
+
+
+/* Player transport controls and episode navigation */
+.chp-skip-back,
+.chp-skip-forward { display: inline-flex; align-items: center; gap: 2px; }
+.chp-skip-back span,
+.chp-skip-forward span { font-size: 9px; font-weight: 700; }
+.chp-prev-episode,
+.chp-next-episode { display: inline-flex; align-items: center; }
+.chp-btn:focus-visible,
+.chp-seek:focus-visible,
+.chp-volume:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+@media (max-width: 560px) {
+  .chp-controls-row { gap: 4px; }
+  .chp-btn { padding: 5px 4px; font-size: 12px; }
+  .chp-time { font-size: 9px; }
+  .chp-skip-back span,
+  .chp-skip-forward span { font-size: 8px; }
+}
