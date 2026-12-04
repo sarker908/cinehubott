@@ -1,6 +1,6 @@
 # CineHub
 
-A cinematic, browser-based movie and TV discovery and streaming interface. CineHub brings movie and TV browsing, title details, episode navigation, watchlist tools, and available playback sources into one responsive website.
+A cinematic, browser-based movie and TV discovery and streaming interface. CineHub brings movie and TV browsing, title details, episode navigation, watchlist tools, and embedded playback sources into one responsive website.
 
 ## Live Website
 
@@ -14,7 +14,7 @@ A cinematic, browser-based movie and TV discovery and streaming interface. CineH
 - Explore streaming-service filters.
 - Open detailed movie and TV show views.
 - Browse seasons and episodes, with previous/next episode navigation.
-- Choose from available embedded playback sources.
+- Choose from available playback sources.
 - Use the watchlist and continue-watching features.
 - Responsive layout for desktop and mobile screens.
 - Remember selected preferences locally in the browser.
@@ -25,7 +25,6 @@ A cinematic, browser-based movie and TV discovery and streaming interface. CineH
 - CSS3
 - Vanilla JavaScript
 - [The Movie Database (TMDB) API](https://developer.themoviedb.org/docs)
-- [HLS.js](https://github.com/video-dev/hls.js)
 - GitHub Pages
 
 ## Project Structure
@@ -35,8 +34,6 @@ A cinematic, browser-based movie and TV discovery and streaming interface. CineH
 | `index.html` | Main page structure and external library setup |
 | `styles.css` | Layout, responsive styling, and visual design |
 | `script.js` | TMDB data, search, browsing, filters, and interface logic |
-| `cinehub-player.js` | Playback interface and player functionality |
-| `direct-streaming.js` | Direct playback source handling |
 
 ## Run Locally
 
