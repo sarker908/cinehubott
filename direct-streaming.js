@@ -66,16 +66,16 @@
         return cleanManifestUrl(manifestUrl).replace(/\/manifest\.json(?:\?.*)?$/i, '');
     }
 
-    async function fetchJson(url) {
-        const response = await fetch(url, { headers: { Accept: 'application/json' } });
+    async function fetchJson(url, signal) {
+        const response = await fetch(url, { headers: { Accept: 'application/json' }, signal });
         if (!response.ok) throw new Error('HTTP ' + response.status);
         return response.json();
     }
 
-    async function fetchManifest(manifestUrl, force) {
+    async function fetchManifest(manifestUrl, force, signal) {
         const url = cleanManifestUrl(manifestUrl);
         if (!force && cache.has(url)) return cache.get(url);
-        const manifest = await fetchJson(url);
+        const manifest = await fetchJson(url, signal);
         if (!manifest || !manifest.id || !Array.isArray(manifest.resources)) {
             throw new Error('This does not look like a valid Stremio addon manifest.');
         }
@@ -248,14 +248,14 @@
     }
 
     const StreamingManager = {
-        async getRecommendedStreams(request) {
+        async getRecommendedStreams(request, signal) {
             if (!request || (!request.imdbId && !request.tmdbId)) return [];
             const type = request.type === 'tv' ? 'series' : 'movie';
             const addons = readAddons().filter(addon => addon.enabled !== false);
 
             const results = await Promise.all(addons.map(async addon => {
                 try {
-                    const manifest = await fetchManifest(addon.manifestUrl, false);
+                    const manifest = await fetchManifest(addon.manifestUrl, false, signal);
                     if (!supports(manifest, type)) return null;
 
                     const streamResource = (manifest.resources || []).find(resource =>
@@ -283,7 +283,7 @@
                     const itemId = type === 'series'
                         ? contentId + ':' + Number(request.season) + ':' + Number(request.episode)
                         : contentId;
-                    const payload = await fetchJson(streamUrl(addonBase(addon.manifestUrl), type, itemId));
+                    const payload = await fetchJson(streamUrl(addonBase(addon.manifestUrl), type, itemId), signal);
                     const streams = rankStreams((Array.isArray(payload.streams) ? payload.streams : [])
                         .map(stream => normalizeStream(stream, manifest.name || addon.name))
                         .filter(Boolean));
@@ -294,6 +294,7 @@
                         best: streams[0]
                     };
                 } catch (error) {
+                    if (error.name === 'AbortError' || signal?.aborted) return null;
                     console.warn('CineHub addon failed:', addon.name, error.message);
                     return null;
                 }
