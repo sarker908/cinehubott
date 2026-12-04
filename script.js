@@ -200,10 +200,6 @@ const notification    = $('notification');
 
 // Direct sources (Stremio addons) — separate system, see direct-streaming.js / cinehub-player.js
 const directSourcesSection   = $('direct-sources-section');
-const addonLinksSection      = $('addon-links-section');
-const addonLinksGrid         = $('addon-links-grid');
-const addonLinksCountBadge   = $('addon-links-count-badge');
-const addonLinksEmpty        = $('addon-links-empty');
 const directPlayerWrap       = $('direct-player-wrap');
 const directPlayerContainer  = $('direct-player-container');
 const directSourcesGrid      = $('direct-sources-grid');
@@ -1504,13 +1500,10 @@ function closePlaybackLayerVisualOnly() {
 function parkTitleStreamingOptions() {
     const parking = $('source-options-parking');
     const direct = $('direct-sources-section');
-    const addonLinks = $('addon-links-section');
     if (direct) direct.hidden = true;
-    if (addonLinks) addonLinks.hidden = true;
     const embedded = $('embedded-sources-section');
     if (parking) {
         if (direct) { parking.appendChild(direct); direct.hidden = true; }
-        if (addonLinks) { parking.appendChild(addonLinks); addonLinks.hidden = true; }
         if (embedded) { parking.appendChild(embedded); embedded.hidden = true; }
     }
 }
@@ -1518,10 +1511,8 @@ function mountTitleStreamingOptions() {
     const target = streamingInfo.querySelector('[data-title-streaming-options]');
     if (!target) return;
     const direct = $('direct-sources-section');
-    const addonLinks = $('addon-links-section');
     const embedded = $('embedded-sources-section');
     if (direct) { target.appendChild(direct); direct.hidden = false; }
-    if (addonLinks) { target.appendChild(addonLinks); addonLinks.hidden = false; }
     if (embedded) { target.appendChild(embedded); embedded.hidden = false; }
 }
 function renderWatchProviderMarkup(regionData, regionCode) {
@@ -2062,24 +2053,18 @@ function renderSources(imdb, type, season, episode, lastSource) {
 async function renderDirectSources(request, resumeSeconds, autoPlay = false) {
     const sourceRequestId = ++directSourceRequestId;
     directSourcesSection.hidden = true;
-    addonLinksSection.hidden = true;
     directSourcesGrid.innerHTML = '';
-    addonLinksGrid.innerHTML = '';
     directSourcesEmpty.style.display = 'none';
-    addonLinksEmpty.style.display = 'none';
     directSourceCountBadge.textContent = 'Checking…';
-    addonLinksCountBadge.textContent = 'Checking…';
-    directSourcesGrid.innerHTML = `<div class="sources-empty-msg"><i class="fas fa-spinner fa-spin"></i> Finding best source…</div>`;
-    addonLinksGrid.innerHTML = `<div class="sources-empty-msg"><i class="fas fa-spinner fa-spin"></i> Checking PenguPlay…</div>`;
+    directSourcesGrid.innerHTML = `<div class="sources-empty-msg"><i class="fas fa-spinner fa-spin"></i> Finding best recommended links…</div>`;
 
-    let streams = [];
+    let recommendations = [];
     try {
-        streams = await window.CineHubDirectStreaming.StreamingManager.getDirectStreams(request);
+        recommendations = await window.CineHubDirectStreaming.StreamingManager.getRecommendedStreams(request);
     } catch (e) {
-        console.error('PenguPlay stream query failed', e);
+        console.error('Add-on stream query failed', e);
     }
 
-    // Ignore results if the title or episode changed while PenguPlay was queried.
     if (sourceRequestId !== directSourceRequestId || !currentItem ||
         currentItem.id != request.tmdbId || currentItem.imdb_id !== request.imdbId ||
         currentItem.media_type !== request.type ||
@@ -2088,53 +2073,39 @@ async function renderDirectSources(request, resumeSeconds, autoPlay = false) {
     }
 
     directSourcesGrid.innerHTML = '';
-    addonLinksGrid.innerHTML = '';
     directSourcesSection.hidden = false;
-    addonLinksSection.hidden = false;
 
-    if (!streams.length) {
-        directSourceCountBadge.textContent = '0 sources';
-        addonLinksCountBadge.textContent = '0 links';
-        directSourcesEmpty.textContent = 'No recommended stream was found for this title.';
+    if (!recommendations.length) {
+        directSourceCountBadge.textContent = '0 found';
+        directSourcesEmpty.textContent = 'No recommended add-on links were found for this title.';
         directSourcesEmpty.style.display = 'block';
-        addonLinksEmpty.textContent = 'PenguPlay returned no playable links for this title. It may not have this title, its server may be unavailable, or the browser may be blocking its request.';
-        addonLinksEmpty.style.display = 'block';
         directPlayerWrap.style.display = 'none';
         return;
     }
 
     directSourcesEmpty.style.display = 'none';
-    addonLinksEmpty.style.display = 'none';
-    directSourceCountBadge.textContent = '1 recommended';
-    addonLinksCountBadge.textContent = `${streams.length} links`;
+    directSourceCountBadge.textContent = recommendations.length + (recommendations.length === 1 ? ' add-on' : ' add-ons');
 
-    // Keep the Recommended Streams area focused on the highest-ranked result.
-    const best = streams[0];
-    const recommendedCard = document.createElement('div');
-    recommendedCard.className = 'source-card direct-card';
-    recommendedCard.innerHTML = `
-        <span class="source-star"><i class="fas fa-star"></i></span>
-        <div class="source-card-name">PenguPlay · Best match</div>
-        <div class="source-card-sub">${best.quality ? best.quality + 'p · ' : ''}${escHtml(best.streamType.toUpperCase())}${best.language ? ' · ' + escHtml(best.language) : ''}</div>
-        <div class="source-card-cta"><i class="fas fa-play-circle"></i> Click to play</div>
-    `;
-    recommendedCard.addEventListener('click', () => { openPlaybackLayer(); loadDirectStreams(streams, 0, 0); });
-    directSourcesGrid.appendChild(recommendedCard);
-
-    // Show every returned link separately so the user can identify its source.
-    streams.forEach((stream, i) => {
+    recommendations.forEach(recommendation => {
+        const best = recommendation.best;
         const card = document.createElement('div');
-        card.className = 'source-card direct-card addon-link-card';
+        card.className = 'source-card direct-card';
         card.innerHTML = `
-            <div class="source-card-name">PenguPlay · Source ${i + 1}</div>
-            <div class="source-card-sub">${stream.quality ? stream.quality + 'p · ' : ''}${escHtml(stream.streamType.toUpperCase())}${stream.language ? ' · ' + escHtml(stream.language) : ''}</div>
+            <span class="source-star"><i class="fas fa-star"></i></span>
+            <div class="source-card-name">${escHtml(recommendation.provider)} · Best match</div>
+            <div class="source-card-sub">${best.quality ? best.quality + 'p · ' : ''}${escHtml(best.streamType.toUpperCase())}${best.language ? ' · ' + escHtml(best.language) : ''}</div>
             <div class="source-card-cta"><i class="fas fa-play-circle"></i> Click to play</div>
         `;
-        card.addEventListener('click', () => { openPlaybackLayer(); loadDirectStreams(streams, i, 0); });
-        addonLinksGrid.appendChild(card);
+        card.addEventListener('click', () => {
+            openPlaybackLayer();
+            loadDirectStreams([best], 0, 0);
+        });
+        directSourcesGrid.appendChild(card);
     });
 
-    if (autoPlay) loadDirectStreams(streams, 0, resumeSeconds || 0);
+    if (autoPlay && recommendations.length) {
+        loadDirectStreams([recommendations[0].best], 0, resumeSeconds || 0);
+    }
 }
 function loadDirectStreams(streams, startIndex, resumeSeconds) {
     if (!streams.length) return;
