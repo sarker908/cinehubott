@@ -59,12 +59,8 @@ const CERT_CACHE_KEY = 'ch_cert_cache_v2'; // avoids re-fetching certifications 
 let certCache = JSON.parse(localStorage.getItem(CERT_CACHE_KEY) || '{}'); // `${type}_${id}` -> category | null
 
 // ── EMBEDDED STREAMING PROVIDERS ─────────────────────
-// These are the ONLY active embedded providers. They are a completely
-// separate system from the direct-source engine (direct-streaming.js +
-// cinehub-player.js): embedded providers always use their own iframe
-// player and are NEVER automatically selected or used as an automatic
-// fallback — the user must manually tap one (see renderSources /
-// playSource below and rule set in the direct-streaming.js header).
+// These are CineHub's available iframe playback providers. Each provider
+// is loaded only when the viewer selects it.
 //
 // AutoEmbed, MoviesAPI, EmbedSu, and vidsrc.wtf have been removed from
 // this active list per the current provider policy. Their old getUrl
@@ -180,18 +176,6 @@ const playbackTitleLabel = $('playback-title-label');
 let activeDetailRequest = 0;
 let activeEpisodeRequest = 0;
 let activeSeasonRequest = 0;
-let directSourceRequestId = 0;
-let directSourceAbortController = null;
-
-function cancelDirectSourceLookup() {
-    directSourceRequestId++;
-    if (directSourceAbortController) {
-        directSourceAbortController.abort();
-        directSourceAbortController = null;
-    }
-}
-
-
 // Streaming
 const streamingInfo   = $('streaming-info');
 const episodeNavBar   = $('episode-nav-bar');
@@ -206,21 +190,6 @@ const nowPlayingLabel = $('now-playing-label');
 const activeSourceName= $('active-source-name');
 const activeQuality   = $('active-quality');
 const notification    = $('notification');
-
-// Direct sources (Stremio addons) — separate system, see direct-streaming.js / cinehub-player.js
-const directSourcesSection   = $('direct-sources-section');
-const directPlayerWrap       = $('direct-player-wrap');
-const directPlayerContainer  = $('direct-player-container');
-const directSourcesGrid      = $('direct-sources-grid');
-const directSourceCountBadge = $('direct-source-count-badge');
-const directSourcesEmpty     = $('direct-sources-empty');
-const directNowPlayingLabel  = $('direct-now-playing-label');
-const directActiveSourceName = $('direct-active-source-name');
-const devDiagToggle          = $('dev-diag-toggle');
-const diagnosticsPanel       = $('diagnostics-panel');
-let directPlayer = null; // CineHubPlayer instance, created lazily
-let activePlaybackMode = null; // 'direct' or 'embedded'
-let activeEmbeddedSource = null; // source selected by the viewer
 
 // ── STATE ────────────────────────────────────────────
 let moviePage = 1, movieTotalPages = 1, movieResults = [], movieQuery = '', movieKeywordQuery = '', movieKeywordId = null, movieFilters = {}, currentMovieEndpoint = 'movie/now_playing';
@@ -660,11 +629,9 @@ function setupListeners() {
         });
         // Streaming modal — close on outside click only if no player is active
         if (e.target === streamingModal) {
-            const playerActive = (playerWrap && playerWrap.style.display !== 'none') ||
-                                  (directPlayerWrap && directPlayerWrap.style.display !== 'none');
+            const playerActive = playerWrap && playerWrap.style.display !== 'none';
             if (!playerActive) closeStreamingModal();
         }
-        if (e.target === $('addon-manager-modal')) closeModal($('addon-manager-modal'));
     });
 
     // Episode nav
@@ -680,7 +647,7 @@ function setupListeners() {
     streamingInfo?.addEventListener('click', async event => {
         const play = event.target.closest('[data-movie-detail-play]');
         if (play) {
-            const target = directSourcesGrid?.closest('.sources-section') || sourcesGrid?.closest('.sources-section');
+            const target = sourcesGrid?.closest('.sources-section');
             target?.scrollIntoView({ behavior: 'smooth', block: 'center' });
             return;
         }
@@ -726,16 +693,8 @@ function setupListeners() {
                     currentItem.episode = firstEpisode.episode_number;
                     currentItem.runtimeMin = firstEpisode.runtime || currentItem.runtimeMin;
                     renderSources(currentItem.imdb_id, 'tv', seasonNumber, firstEpisode.episode_number, currentItem.lastSource);
-                    renderDirectSources({
-                        imdbId: currentItem.imdb_id,
-                        tmdbId: currentItem.id,
-                        type: 'tv',
-                        season: seasonNumber,
-                        episode: firstEpisode.episode_number
-                    }, 0);
                 } else {
                     sourcesGrid.innerHTML = '<div class="sources-empty-msg">No episodes are available in this season.</div>';
-                    directSourcesGrid.innerHTML = '<div class="sources-empty-msg">No direct streams are available for this season.</div>';
                 }
             } catch(err) {
                 console.error(err); notify('Could not load this season', 'error');
@@ -752,92 +711,6 @@ function setupListeners() {
         }
     });
 
-    // ── developer diagnostics + addon manager (dev mode only) ──
-    devDiagToggle?.addEventListener('click', () => {
-        if (!diagnosticsPanel) return;
-        diagnosticsPanel.style.display = diagnosticsPanel.style.display === 'none' ? 'block' : 'none';
-        if (typeof window.CH_renderDiagnosticsPanel === 'function') window.CH_renderDiagnosticsPanel();
-    });
-
-    // 5 clicks on the footer copy within 3s toggles developer mode
-    let devClickCount = 0, devClickTimer = null;
-    $('footer-dev-trigger')?.addEventListener('click', () => {
-        devClickCount++;
-        clearTimeout(devClickTimer);
-        devClickTimer = setTimeout(() => { devClickCount = 0; }, 3000);
-        if (devClickCount >= 5) {
-            devClickCount = 0;
-            const next = !window.CH_isDevMode();
-            window.CH_setDevMode(next);
-            notify(next ? 'Developer mode enabled' : 'Developer mode disabled', 'success');
-        }
-    });
-
-    $('footer-addon-manager')?.addEventListener('click', e => {
-        e.preventDefault();
-        renderAddonManager();
-        openModal($('addon-manager-modal'));
-    });
-    document.querySelector('.close-addon-manager')?.addEventListener('click', () => closeModal($('addon-manager-modal')));
-
-    $('addon-manager-add-btn')?.addEventListener('click', () => {
-        const name = $('addon-manager-name').value.trim();
-        const url = $('addon-manager-url').value.trim();
-        if (!url) { notify('Manifest URL required', 'warning'); return; }
-        window.CineHubDirectStreaming.AddonManager.add({ name: name || url, manifestUrl: url });
-        $('addon-manager-name').value = '';
-        $('addon-manager-url').value = '';
-        renderAddonManager();
-        notify('Addon added', 'success');
-    });
-
-    refreshDevUI();
-    window.CH_refreshDevUI = refreshDevUI;
-}
-
-function refreshDevUI() {
-    const on = window.CH_isDevMode ? window.CH_isDevMode() : false;
-    if (devDiagToggle) devDiagToggle.style.display = on ? 'inline-flex' : 'none';
-    const link = $('footer-addon-manager');
-    if (link) link.style.display = 'inline';
-    if (!on && diagnosticsPanel) diagnosticsPanel.style.display = 'none';
-}
-
-function renderAddonManager() {
-    const listEl = $('addon-manager-list');
-    if (!listEl || !window.CineHubDirectStreaming) return;
-    const addons = window.CineHubDirectStreaming.AddonManager.list();
-    listEl.innerHTML = addons.map(a => `
-        <div class="addon-manager-row" data-url="${escHtml(a.manifestUrl)}">
-            <input type="checkbox" class="amr-enabled" ${a.enabled ? 'checked' : ''} title="Enabled">
-            <span class="amr-name">${escHtml(a.name)}${a.builtIn ? ' <small class="amr-built-in">BUILT-IN</small>' : ''}</span>
-            <span class="amr-url">${escHtml(a.description || a.manifestUrl)}</span>
-            <button class="amr-refresh" title="Refresh manifest"><i class="fas fa-rotate"></i></button>
-            <button class="amr-test" title="Test manifest">Test</button>
-            ${a.builtIn ? '' : '<button class="amr-remove" title="Remove"><i class="fas fa-trash"></i></button>'}
-        </div>
-    `).join('') || '<div class="sources-empty-msg">No addons configured.</div>';
-
-    listEl.querySelectorAll('.addon-manager-row').forEach(row => {
-        const url = row.dataset.url;
-        row.querySelector('.amr-enabled').addEventListener('change', e => {
-            window.CineHubDirectStreaming.AddonManager.toggle(url, e.target.checked);
-        });
-        row.querySelector('.amr-remove')?.addEventListener('click', () => {
-            window.CineHubDirectStreaming.AddonManager.remove(url);
-            renderAddonManager();
-        });
-        row.querySelector('.amr-refresh').addEventListener('click', async () => {
-            try { await window.CineHubDirectStreaming.AddonManager.refreshManifest(url); notify('Manifest refreshed', 'success'); }
-            catch (e) { notify('Refresh failed: ' + e.message, 'error'); }
-        });
-        row.querySelector('.amr-test').addEventListener('click', async () => {
-            try {
-                const m = await window.CineHubDirectStreaming.AddonManager.testManifest(url);
-                notify(`${m.name}: stream=${m.supportsStream}, movie=${m.supportsMovie}, series=${m.supportsSeries}`, 'success');
-            } catch (e) { notify('Manifest test failed: ' + e.message, 'error'); }
-        });
-    });
 }
 
 function setupSearch(input, btn, suggEl, typeSelect, section) {
@@ -1609,7 +1482,6 @@ function openPlaybackLayer() {
     document.body.classList.add('cinehub-playing');
 }
 function closePlaybackLayer() {
-    cancelDirectSourceLookup();
     activePlaybackMode = null;
     activeEmbeddedSource = null;
     activeEpisodeRequest++;
@@ -1624,16 +1496,12 @@ function resetPlaybackForNewTitle() {
     activeEmbeddedSource = null;
     activeEpisodeRequest++;
     activeSeasonRequest++;
-    cancelDirectSourceLookup();
     stopStreaming();
     closePlaybackLayerVisualOnly();
     episodeNavBar.style.display = 'none';
     currentItem = null;
     parkTitleStreamingOptions();
     sourcesGrid.innerHTML = '';
-    directSourcesGrid.innerHTML = '';
-    directSourcesEmpty.style.display = 'none';
-    if (directSourceCountBadge) directSourceCountBadge.textContent = '';
     sourceCountBadge.textContent = '';
 }
 function closePlaybackLayerVisualOnly() {
@@ -1643,20 +1511,15 @@ function closePlaybackLayerVisualOnly() {
 }
 function parkTitleStreamingOptions() {
     const parking = $('source-options-parking');
-    const direct = $('direct-sources-section');
-    if (direct) direct.hidden = true;
     const embedded = $('embedded-sources-section');
     if (parking) {
-        if (direct) { parking.appendChild(direct); direct.hidden = true; }
         if (embedded) { parking.appendChild(embedded); embedded.hidden = true; }
     }
 }
 function mountTitleStreamingOptions() {
     const target = streamingInfo.querySelector('[data-title-streaming-options]');
     if (!target) return;
-    const direct = $('direct-sources-section');
     const embedded = $('embedded-sources-section');
-    if (direct) { target.appendChild(direct); direct.hidden = false; }
     if (embedded) { target.appendChild(embedded); embedded.hidden = false; }
 }
 function renderWatchProviderMarkup(regionData, regionCode) {
@@ -1721,7 +1584,6 @@ window.openMovieStream = async function(movieId) {
             sourceCountBadge.textContent = '0 players';
         }
         const resumeSeconds = (saved?.progress && movie.runtime) ? (saved.progress / 100) * movie.runtime * 60 : 0;
-        renderDirectSources({ imdbId:imdb, tmdbId:movie.id, type:'movie' }, resumeSeconds);
     } catch(err) {
         if (requestId !== activeDetailRequest) return;
         console.error(err); notify('Failed to load movie details', 'error'); closeStreamingModal();
@@ -1758,10 +1620,7 @@ window.openTVEpisodes = async function(showId) {
                 sourceCountBadge.textContent = '0 players';
             }
             const resumeSeconds = (saved?.progress && currentItem.runtimeMin) ? (saved.progress / 100) * currentItem.runtimeMin * 60 : 0;
-            renderDirectSources({ imdbId:imdb, tmdbId:show.id, type:'tv', season:seasonNumber, episode:initialEpisode.episode_number }, resumeSeconds);
         } else {
-            directSourcesGrid.innerHTML = '<div class="sources-empty-msg">No episodes are available for this series.</div>';
-            if (directSourceCountBadge) directSourceCountBadge.textContent = 'Unavailable';
         }
     } catch(err) {
         if (requestId !== activeDetailRequest) return;
@@ -1884,9 +1743,6 @@ async function loadEpisode(showId, imdb, season, episode, savedSource = null) {
         streamingInfo.innerHTML = renderStreamingSkeleton();
     }
     sourcesGrid.innerHTML = '';
-    directSourcesGrid.innerHTML = '';
-    directSourcesEmpty.style.display = 'none';
-    directPlayerWrap.style.display = 'none';
     if (streamingModal.style.display !== 'flex') openStreamingModal();
     try {
         const show = await api(`tv/${showId}`);
@@ -1924,11 +1780,6 @@ async function loadEpisode(showId, imdb, season, episode, savedSource = null) {
         const epRuntime = ep.runtime || show.episode_run_time?.[0] || null;
         const resumeSeconds = (saved?.progress && epRuntime) ? (saved.progress / 100) * epRuntime * 60 : 0;
         // update-in-place, don't reload the whole website / bounce back to details (rule #16)
-        renderDirectSources(
-            { imdbId: imdb, tmdbId: showId, type: 'tv', season, episode },
-            resumeSeconds,
-            wasPlaybackOpen && previousPlaybackMode === 'direct'
-        );
         // Keep the player layer open while moving between episodes.
         // Reuse the selected embedded provider when possible.
         if (wasPlaybackOpen) {
@@ -1936,9 +1787,6 @@ async function loadEpisode(showId, imdb, season, episode, savedSource = null) {
             episodeNavBar.style.display = 'flex';
             if (previousPlaybackMode === 'embedded' && previousEmbeddedSource) {
                 playSource(previousEmbeddedSource, showId);
-            } else if (previousPlaybackMode === 'direct') {
-                activePlaybackMode = 'direct';
-                activeEmbeddedSource = null;
             }
         }
     } catch(err) { if (requestId !== activeEpisodeRequest) return; console.error(err); notify('Failed to load episode', 'error'); closePlaybackLayer(); }
@@ -2194,171 +2042,6 @@ function renderSources(imdb, type, season, episode, lastSource) {
     });
 }
 
-// ── DIRECT SOURCES (Stremio addons) ──────────────────
-// Queries all enabled direct addons concurrently, ranks the results, and
-// — unlike embedded providers — auto-loads the top pick into CineHub's
-// own player. Automatic fallback on playback failure only ever moves to
-// the next DIRECT stream (handled inside CineHubPlayer); if every direct
-// stream fails, playback simply stops and the embedded list below remains
-// available for the user to pick from manually.
-async function renderDirectSources(request, resumeSeconds, autoPlay = false) {
-    cancelDirectSourceLookup();
-    const sourceRequestId = directSourceRequestId;
-    directSourceAbortController = new AbortController();
-    const lookupSignal = directSourceAbortController.signal;
-    directSourcesSection.hidden = false;
-    directSourcesEmpty.style.display = 'none';
-    if (directSourceCountBadge) directSourceCountBadge.textContent = 'Checking…';
-    directSourcesGrid.innerHTML = '<div class="direct-loading-heading" role="status" aria-live="polite"><i class="fas fa-spinner fa-spin" aria-hidden="true"></i> Checking add-on sources…</div>';
-
-    let recommendations = [];
-    try {
-        recommendations = await window.CineHubDirectStreaming.StreamingManager.getRecommendedStreams(request, lookupSignal);
-    } catch (e) {
-        if (e.name !== 'AbortError') console.error('Add-on stream query failed', e);
-    }
-
-    if (lookupSignal.aborted || sourceRequestId !== directSourceRequestId || !currentItem ||
-        currentItem.id != request.tmdbId || currentItem.imdb_id !== request.imdbId ||
-        currentItem.media_type !== request.type ||
-        (request.type === 'tv' && (currentItem.season != request.season || currentItem.episode != request.episode))) {
-        return;
-    }
-
-    directSourcesGrid.innerHTML = '';
-    directSourcesSection.hidden = false;
-
-    // Combine streams from every enabled add-on into resolution groups.
-    // A resolution card therefore tries all matching add-on sources in one fallback chain.
-    const allStreams = recommendations.flatMap(recommendation =>
-        (recommendation.streams || []).map(stream => ({
-            ...stream,
-            provider: stream.provider || recommendation.provider || 'Add-on'
-        }))
-    );
-    const resolutionLabels = { 2160: '4K', 1440: '1440p', 1080: '1080p', 720: '720p', 576: '576p', 480: '480p', 360: '360p' };
-    const resolutionGroups = Object.entries(resolutionLabels)
-        .map(([quality, label]) => ({
-            quality: Number(quality),
-            label,
-            streams: allStreams.filter(stream => Number(stream.quality) === Number(quality))
-                .sort((a, b) =>
-                    (a.streamType === b.streamType ? 0 : a.streamType === 'hls' ? -1 : 1)
-                )
-        }))
-        .filter(group => group.streams.length)
-        .sort((a, b) => b.quality - a.quality);
-
-    if (!resolutionGroups.length) {
-        if (directSourceCountBadge) directSourceCountBadge.textContent = '0 found';
-        directSourcesEmpty.textContent = 'No streams with a recognized resolution were found for this title.';
-        directSourcesEmpty.style.display = 'block';
-        directPlayerWrap.style.display = 'none';
-        return;
-    }
-
-    directSourcesEmpty.style.display = 'none';
-    if (directSourceCountBadge) directSourceCountBadge.textContent = resolutionGroups.length +
-        (resolutionGroups.length === 1 ? ' resolution' : ' resolutions');
-
-    resolutionGroups.forEach(group => {
-        const card = document.createElement('button');
-        card.type = 'button';
-        card.className = 'direct-addon-choice direct-resolution-choice';
-        card.textContent = group.label;
-        card.addEventListener('click', () => {
-            directSourcesGrid.querySelectorAll('.direct-addon-choice').forEach(choice => {
-                choice.disabled = true;
-                choice.classList.remove('is-testing');
-            });
-            card.classList.add('is-testing');
-            openPlaybackLayer();
-            loadDirectStreams(group.streams, 0, 0);
-        });
-        directSourcesGrid.appendChild(card);
-    });
-
-    // When continuing an already-open direct session, resume using the
-    // highest available resolution and retain every source at that level.
-    if (autoPlay && resolutionGroups.length) {
-        loadDirectStreams(resolutionGroups[0].streams, 0, resumeSeconds || 0);
-    }
-}
-function loadDirectStreams(streams, startIndex, resumeSeconds) {
-    if (!streams.length) return;
-    activePlaybackMode = 'direct';
-    activeEmbeddedSource = null;
-    openPlaybackLayer();
-
-    // Switching into DIRECT mode — destroy any active embedded iframe
-    // first so only one player is ever active at a time (rule #14).
-    playerWrap.style.display = 'none';
-    playerIframeWrap.innerHTML = '';
-    pendingPlayback = null;
-    stopSubtitles();
-    stopProgressTracking();
-
-    // Reorder so the chosen card plays first, but keep the rest as its
-    // automatic-fallback chain (still direct-only fallback).
-    const ordered = streams.slice(startIndex).concat(streams.slice(0, startIndex));
-
-    if (!directPlayer) {
-        directPlayer = new window.CineHubPlayer(directPlayerContainer, {
-            onAllFailed: () => {
-                // If every add-on stream fails, automatically fall back to the
-                // first usable legacy streaming source, in the existing SOURCES order.
-                if (!currentItem || activePlaybackMode !== 'direct') return;
-                const fallbackSource = SOURCES.find(source => {
-                    try {
-                        return !!source.getUrl(
-                            currentItem.imdb_id,
-                            currentItem.media_type,
-                            currentItem.season,
-                            currentItem.episode,
-                            currentItem.id
-                        );
-                    } catch (error) {
-                        console.warn('Fallback source URL failed:', source.name, error);
-                        return false;
-                    }
-                });
-                if (fallbackSource) {
-                    notify('Add-on streams failed. Switching to ' + getEmbeddedSourceLabel(fallbackSource) + '…', 'warning');
-                    playSource(fallbackSource, currentItem.id, { autoStart: true });
-                } else {
-                    notify('Add-on streams failed and no fallback source is available for this title.', 'error');
-                }
-            },
-            onProgress: (t, d) => {
-                if (!currentItem || !d) return;
-                currentItem.progress = Math.max(currentItem.progress || 0, Math.min(96, (t / d) * 100));
-                currentItem.lastSource = 'direct';
-                saveContinue(currentItem, 'direct');
-            },
-            onEnded: () => {
-                if (currentItem?.media_type === 'tv') navigateEpisode(1); // auto-next episode
-            },
-            onPreviousEpisode: () => {
-                if (currentItem?.media_type === 'tv') navigateEpisode(-1);
-            },
-            onNextEpisode: () => {
-                if (currentItem?.media_type === 'tv') navigateEpisode(1);
-            },
-            // Direct addons almost never return subtitle URLs themselves, so
-            // this is what actually powers the CC menu's "search" entries —
-            // reuses the same Subdl lookup as the rest of CineHub, converted
-            // to a WebVTT blob the <video> element's native <track> can use.
-            onSearchSubtitles: (langLabel) => searchDirectPlayerSubtitles(langLabel)
-        });
-    }
-    directPlayerWrap.style.display = 'block';
-    directPlayer.load(ordered, { resumeSeconds: resumeSeconds || 0 });
-    directNowPlayingLabel.textContent = currentItem?.title || currentItem?.name || 'Now Playing';
-    directActiveSourceName.textContent = ordered[0].provider;
-    currentItem.lastSource = 'direct';
-    saveContinue(currentItem, 'direct');
-}
-
 function getEmbeddedSourceLabel(source) {
     const provider = typeof source === 'string'
         ? SOURCES.find(item => item.name === source)
@@ -2367,7 +2050,7 @@ function getEmbeddedSourceLabel(source) {
     return index >= 0 ? `Source ${index + 1}` : 'Source';
 }
 
-function playSource(source, tmdbId, { autoStart = false } = {}) {
+function playSource(source, tmdbId) {
     if (!currentItem) return;
     const displayLabel = getEmbeddedSourceLabel(source);
     activePlaybackMode = 'embedded';
@@ -2376,11 +2059,6 @@ function playSource(source, tmdbId, { autoStart = false } = {}) {
     if (!url) { notify(`${getEmbeddedSourceLabel(source)} unavailable for this title`, 'warning'); return; }
     openPlaybackLayer();
 
-    // Switching into EMBEDDED mode — destroy the direct player first so
-    // only one player is ever active at a time (rule #14).
-    if (directPlayer) { directPlayer.destroy(); directPlayer = null; }
-    directPlayerWrap.style.display = 'none';
-    if (diagnosticsPanel) diagnosticsPanel.style.display = 'none';
     playerWrap.style.display = 'block';
     // Don't set the iframe src yet — show a facade first. This stops
     // third-party ad/popup scripts from firing on load or on incidental
@@ -2401,19 +2079,6 @@ function playSource(source, tmdbId, { autoStart = false } = {}) {
     // Save to continue watching
     saveContinue(currentItem, source.name);
 
-    // For an automatic add-on failure fallback, load the selected legacy
-    // source after the iframe facade is mounted. The delayed navigation keeps
-    // the third-party page outside the original click's user-activation window.
-    if (autoStart) {
-        const expectedSource = source;
-        setTimeout(() => {
-            if (pendingPlayback?.source === expectedSource &&
-                activePlaybackMode === 'embedded' &&
-                activeEmbeddedSource === expectedSource) {
-                window.loadPendingSource();
-            }
-        }, 100);
-    }
 }
 
 // Actually loads the iframe for the pending source. Only runs on an
@@ -3093,7 +2758,6 @@ function closeStreamingModal(fromHistory = false) {
     activeDetailRequest++;
     activeEpisodeRequest++;
     activeSeasonRequest++;
-    cancelDirectSourceLookup();
     closePlaybackLayerVisualOnly();
     closeModal(streamingModal);
     stopStreaming();
@@ -3129,12 +2793,6 @@ window.stopStreaming = function() {
     stopProgressTracking();
     pendingPlayback = null;
 
-    // Prevent multiple players from playing simultaneously — destroy the
-    // direct (CineHubPlayer) instance whenever the embedded/iframe flow
-    // stops, and vice versa (see playSource below).
-    if (directPlayer) { directPlayer.destroy(); directPlayer = null; }
-    directPlayerWrap.style.display = 'none';
-    if (diagnosticsPanel) diagnosticsPanel.style.display = 'none';
 };
 
 window.toggleFullscreen = function() {
