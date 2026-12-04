@@ -235,7 +235,14 @@
                     let contentId = '';
                     if (request.tmdbId && prefixes.includes('tmdb:')) {
                         contentId = 'tmdb:' + String(request.tmdbId);
-                    } else if (request.imdbId && /^tt\d+$/i.test(String(request.imdbId)) && prefixes.includes('tt')) {
+                    } else if (
+                        request.imdbId &&
+                        /^tt\d+$/i.test(String(request.imdbId)) &&
+                        (prefixes.includes('tt') || prefixes.length === 0)
+                    ) {
+                        // Some valid Stremio manifests omit idPrefixes. In that
+                        // case, use the standard IMDb ID instead of silently
+                        // skipping the add-on request.
                         contentId = String(request.imdbId);
                     }
                     if (!contentId) return null;
