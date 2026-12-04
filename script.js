@@ -985,21 +985,31 @@ async function fetchSuggestions(q, section) {
     suggEl.style.display = 'block';
     suggEl.innerHTML = '<div class="suggestion-status"><i class="fas fa-spinner fa-spin"></i> Searching CineHub...</div>';
     try {
-        const data = await api('search/multi', { query: q, include_adult: false });
+        const [data, keywordData] = await Promise.all([
+            api('search/multi', { query: q, include_adult: false }),
+            api('search/keyword', { query: q, page: 1 })
+        ]);
         if (requestId !== suggestionRequestId[requestKey]) return;
         const results = (data.results || []).filter(item =>
             ['movie', 'tv', 'person'].includes(item.media_type)
         );
-        if (!results.length) {
-            suggEl.innerHTML = '<div class="suggestion-status">No matching titles or people found</div>';
-            return;
-        }
+        const keywords = (keywordData.results || []).slice(0, 4);
         const groups = [
             { type: 'movie', label: 'MOVIES' },
             { type: 'tv', label: 'TV SHOWS' },
-            { type: 'actor', label: 'PEOPLE' }
+            { type: 'actor', label: 'PEOPLE' },
+            { type: 'keyword', label: 'KEYWORDS' }
         ];
         const html = groups.map(group => {
+            if (group.type === 'keyword') {
+                if (!keywords.length) return '';
+                return `<div class="suggestion-group"><div class="suggestion-group-title">${group.label}</div>${keywords.map(item => `
+                    <button type="button" class="suggestion-item keyword-suggestion" data-name="${escAttr(item.name)}" data-type="keyword" data-id="${item.id}">
+                        <span class="suggestion-thumb keyword-thumb"><i class="fas fa-tags" aria-hidden="true"></i></span>
+                        <span class="suggestion-copy"><span class="suggestion-name">${escHtml(item.name)}</span><span class="suggestion-sub">Find movies with this keyword</span></span>
+                        <span class="suggestion-kind">KEYWORD</span>
+                    </button>`).join('')}</div>`;
+            }
             const items = results.filter(item => (item.media_type === 'person' ? 'actor' : item.media_type) === group.type).slice(0, 4);
             if (!items.length) return '';
             return `<div class="suggestion-group"><div class="suggestion-group-title">${group.label}</div>${items.map(item => {
@@ -1016,7 +1026,11 @@ async function fetchSuggestions(q, section) {
                 </button>`;
             }).join('')}</div>`;
         }).join('');
-        suggEl.innerHTML = html || '<div class="suggestion-status">No matching results</div>';
+        if (!html) {
+            suggEl.innerHTML = '<div class="suggestion-status">No matching titles, people, or keywords found</div>';
+            return;
+        }
+        suggEl.innerHTML = html;
         const activeInput = section === 'nav' ? navSearchInput : section === 'tv' ? tvSearch : movieSearch;
         activeInput._activeSuggestionIndex = -1;
         suggEl.style.display = 'block';
