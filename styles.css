@@ -4910,5 +4910,39 @@ html { overflow-x: hidden; }
 }
 
 
-/* Add-on source loading preview, shaped like the real resolution cards */
+/* Add-on groups: make the provider identity clear above its quality options. */
+.direct-addon-group {
+  grid-column: 1 / -1;
+  min-width: 0;
+  display: grid;
+  gap: 9px;
+  margin-bottom: 8px;
+}
+.direct-addon-heading {
+  padding: 8px 11px;
+  border-left: 3px solid var(--accent);
+  border-radius: 3px;
+  background: var(--surface2);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .03em;
+}
+.direct-addon-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  gap: 10px;
+}
+.direct-addon-options .direct-quality-card {
+  min-width: 0;
+}
+@media (max-width: 480px) {
+  .direct-addon-options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .direct-addon-options .direct-quality-card {
+    min-height: 94px;
+    padding: 12px 10px;
+  }
 }
