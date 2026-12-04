@@ -2054,8 +2054,8 @@ async function renderDirectSources(request, resumeSeconds, autoPlay = false) {
     const sourceRequestId = ++directSourceRequestId;
     directSourcesSection.hidden = false;
     directSourcesEmpty.style.display = 'none';
-    directSourceCountBadge.textContent = '';
-    directSourcesGrid.innerHTML = '';
+    directSourceCountBadge.textContent = 'Checking…';
+    directSourcesGrid.innerHTML = '<div class="direct-loading-heading" role="status" aria-live="polite"><i class="fas fa-spinner fa-spin" aria-hidden="true"></i> Checking add-on sources…</div>';
 
     let recommendations = [];
     try {
