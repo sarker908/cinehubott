@@ -19,6 +19,12 @@
         enabled: true,
         builtIn: true,
         description: 'Built-in direct HTTP movie and series streams from NoTorrent.'
+    }, {
+        name: 'Pipe',
+        manifestUrl: 'https://pipe.boringways.workers.dev/manifest.json',
+        enabled: false,
+        builtIn: true,
+        description: 'Optional provider. Configure authorized sources in Pipe before enabling.'
     }];
     const LEGACY_BUILT_IN_URLS = [
         'https://hdhub.thevolecitor.qzz.io/eyJ0b3Jib3giOiJ1bnNldCIsInF1YWxpdGllcyI6IjIxNjBwLDEwODBwLDcyMHAsNDgwcCIsInNvcnQiOiJkZXNjIiwiY2F0YWxvZ3MiOiJmZWF0dXJlZCxwb3B1bGFyIn0/manifest.json'
@@ -32,7 +38,7 @@
                 .filter(item => item && !LEGACY_BUILT_IN_URLS.includes(item.manifestUrl));
             return BUILT_IN_ADDONS.map(builtin => {
                 const stored = saved.find(item => item.manifestUrl === builtin.manifestUrl);
-                return { ...builtin, enabled: stored ? stored.enabled !== false : true };
+                return { ...builtin, enabled: stored ? stored.enabled !== false : builtin.enabled !== false };
             }).concat(saved.filter(item => !BUILT_IN_ADDONS.some(b => b.manifestUrl === item.manifestUrl)));
         } catch (_) {
             return BUILT_IN_ADDONS.map(addon => ({ ...addon }));
