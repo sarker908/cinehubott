@@ -2088,17 +2088,37 @@ async function renderDirectSources(request, resumeSeconds, autoPlay = false) {
 
     recommendations.forEach(recommendation => {
         const best = recommendation.best;
+        // Keep one recommended card per add-on, but expose real quality variants
+        // returned by that add-on (for example 2160p alongside 1080p).
+        const qualityVariants = [];
+        const seenQualities = new Set();
+        recommendation.streams.forEach(stream => {
+            const quality = Number(stream.quality) || 0;
+            if (![2160, 1440, 1080, 720, 576, 480, 360].includes(quality) || seenQualities.has(quality)) return;
+            seenQualities.add(quality);
+            qualityVariants.push(stream);
+        });
         const card = document.createElement('div');
         card.className = 'source-card direct-card';
         card.innerHTML = `
             <span class="source-star"><i class="fas fa-star"></i></span>
             <div class="source-card-name">${escHtml(recommendation.provider)} · Best match</div>
             <div class="source-card-sub">${best.quality ? best.quality + 'p · ' : ''}${escHtml(best.streamType.toUpperCase())}${best.language ? ' · ' + escHtml(best.language) : ''}</div>
+            ${qualityVariants.length > 1 ? `<div class="direct-quality-options" aria-label="Available video qualities">${qualityVariants.map(stream => `<button type="button" class="direct-quality-option${stream === best ? ' is-best' : ''}" data-quality="${Number(stream.quality)}">${Number(stream.quality)}p${stream === best ? ' · Best' : ''}</button>`).join('')}</div>` : ''}
             <div class="source-card-cta"><i class="fas fa-play-circle"></i> Click to play</div>
         `;
         card.addEventListener('click', () => {
             openPlaybackLayer();
             loadDirectStreams([best], 0, 0);
+        });
+        card.querySelectorAll('.direct-quality-option').forEach(button => {
+            button.addEventListener('click', event => {
+                event.stopPropagation();
+                const selected = qualityVariants.find(stream => Number(stream.quality) === Number(button.dataset.quality));
+                if (!selected) return;
+                openPlaybackLayer();
+                loadDirectStreams([selected], 0, 0);
+            });
         });
         directSourcesGrid.appendChild(card);
     });
