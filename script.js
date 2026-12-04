@@ -214,8 +214,8 @@ let activePlaybackMode = null; // 'direct' or 'embedded'
 let activeEmbeddedSource = null; // source selected by the viewer
 
 // ── STATE ────────────────────────────────────────────
-let moviePage = 1, movieTotalPages = 1, movieResults = [], movieQuery = '', movieFilters = {}, currentMovieEndpoint = 'movie/now_playing';
-let tvPage    = 1, tvTotalPages    = 1, tvResults    = [], tvQuery    = '', tvFilters    = {}, currentTvEndpoint    = 'tv/airing_today';
+let moviePage = 1, movieTotalPages = 1, movieResults = [], movieQuery = '', movieKeywordQuery = '', movieFilters = {}, currentMovieEndpoint = 'movie/now_playing';
+let tvPage    = 1, tvTotalPages    = 1, tvResults    = [], tvQuery    = '', tvKeywordQuery = '', tvFilters    = {}, currentTvEndpoint    = 'tv/airing_today';
 let watchlist        = JSON.parse(localStorage.getItem('ch_watchlist') || '[]');
 let continueWatching = JSON.parse(localStorage.getItem('ch_continue')  || '[]');
 let currentItem      = null;
@@ -550,7 +550,7 @@ function setupListeners() {
             $$('[data-movie-endpoint]').forEach(b => b.classList.remove('active'));
             btn.classList.add('active');
             currentMovieEndpoint = btn.dataset.movieEndpoint;
-            moviePage = 1; movieQuery = ''; movieFilters = {};
+            moviePage = 1; movieQuery = ''; movieKeywordQuery = ''; movieFilters = {};
             resetSearchInput(movieSearch, movieSuggEl);
             resetStreamingPlatform(); // curated tabs exit platform/discover mode, same as Reset Filters
             if      (currentMovieEndpoint === 'imdb_top_250')      fetchImdbTop250();
@@ -565,7 +565,7 @@ function setupListeners() {
             $$('[data-tv-endpoint]').forEach(b => b.classList.remove('active'));
             btn.classList.add('active');
             currentTvEndpoint = btn.dataset.tvEndpoint;
-            tvPage = 1; tvQuery = ''; tvFilters = {};
+            tvPage = 1; tvQuery = ''; tvKeywordQuery = ''; tvFilters = {};
             resetSearchInput(tvSearch, tvSuggEl);
             resetStreamingPlatform(); // curated tabs exit platform/discover mode, same as Reset Filters
             fetchTVShows(currentTvEndpoint);
@@ -934,13 +934,21 @@ async function runSearch(section) {
     const suggEl = isMovie ? movieSuggEl : tvSuggEl;
     suggEl.style.display = 'none';
 
-    if (type === 'actor') {
+    if (type === 'keyword') {
+        if (isMovie) { movieKeywordQuery = q; movieQuery = ''; }
+        else { tvKeywordQuery = q; tvQuery = ''; }
+        await searchByKeyword(q, section);
+    } else if (type === 'actor') {
+        if (isMovie) movieKeywordQuery = '';
+        else tvKeywordQuery = '';
         await searchByActor(q, section);
     } else if (type === 'tv') {
+        movieKeywordQuery = '';
         switchSection('tvshows');
         showLoading(tvLoading, tvGrid);
         await fetchTVSearch(q);
     } else {
+        tvKeywordQuery = '';
         switchSection('movies');
         showLoading(movieLoading, movieGrid);
         await fetchMovieSearch(q);
@@ -1074,6 +1082,47 @@ async function fetchMovies(endpoint, more = false) {
         renderMovies(d.results, !more);
     } catch { notify('Failed to load movies', 'error'); }
     finally { hideLoading(movieLoading, movieGrid); }
+}
+
+async function searchByKeyword(query, section, more = false) {
+    const isMovie = section === 'movie';
+    const grid = isMovie ? movieGrid : tvGrid;
+    const loading = isMovie ? movieLoading : tvLoading;
+    try {
+        if (!more) {
+            if (isMovie) { moviePage = 1; movieKeywordQuery = query; }
+            else { tvPage = 1; tvKeywordQuery = query; }
+        }
+        const keywordData = await api('search/keyword', { query, page: 1 });
+        const keywords = (keywordData.results || []).slice(0, 5);
+        if (!keywords.length) {
+            if (isMovie) { movieTotalPages = 1; renderMovies([], !more); }
+            else { tvTotalPages = 1; renderTV([], !more); }
+            notify('No matching TMDB keywords found', 'info');
+            return;
+        }
+        const page = isMovie ? moviePage : tvPage;
+        const endpoint = isMovie ? 'discover/movie' : 'discover/tv';
+        const data = await api(endpoint, {
+            with_keywords: keywords.map(item => item.id).join('|'),
+            sort_by: 'popularity.desc',
+            include_adult: false,
+            page
+        });
+        if (isMovie) {
+            movieTotalPages = data.total_pages || 1;
+            renderMovies(data.results || [], !more);
+        } else {
+            tvTotalPages = data.total_pages || 1;
+            renderTV(data.results || [], !more);
+        }
+        if (!data.results?.length && !more) notify('No titles found with those keywords', 'info');
+    } catch (error) {
+        console.error('Keyword search failed:', error);
+        notify('Keyword search failed', 'error');
+    } finally {
+        hideLoading(loading, grid);
+    }
 }
 
 async function fetchMovieSearch(q, more = false) {
@@ -1345,7 +1394,8 @@ async function loadMoreMovies() {
     moviePage++;
     movieLoadMore.innerHTML = '<span>Loading…</span>';
     movieLoadMore.disabled = true;
-    if      (movieQuery)                                    await fetchMovieSearch(movieQuery, true);
+    if      (movieKeywordQuery)                             await searchByKeyword(movieKeywordQuery, 'movie', true);
+    else if (movieQuery)                                    await fetchMovieSearch(movieQuery, true);
     else if (Object.keys(movieFilters).length)              await fetchMoviesDiscover(true);
     else if (currentMovieEndpoint === 'imdb_top_250')       await fetchImdbTop250(true);
     else if (currentMovieEndpoint === 'superhero_movies')   await fetchSuperheroMovies(true);
@@ -1359,7 +1409,8 @@ async function loadMoreTV() {
     tvPage++;
     tvLoadMore.innerHTML = '<span>Loading…</span>';
     tvLoadMore.disabled = true;
-    if (tvQuery)                            await fetchTVSearch(tvQuery, true);
+    if (tvKeywordQuery)                     await searchByKeyword(tvKeywordQuery, 'tv', true);
+    else if (tvQuery)                       await fetchTVSearch(tvQuery, true);
     else if (Object.keys(tvFilters).length) await fetchTVDiscover(true);
     else                                    await fetchTVSorted(currentTvEndpoint, true);
     tvLoadMore.innerHTML = '<span>Load More</span><i class="fas fa-chevron-down"></i>';
