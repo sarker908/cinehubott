@@ -4863,3 +4863,25 @@ html { overflow-x: hidden; }
   .chp-skip-back span,
   .chp-skip-forward span { font-size: 8px; }
 }
+
+
+/* Keep the Add-ons manager visible and discoverable in the footer navigation. */
+.footer-nav #footer-addon-manager {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 7px;
+  color: var(--text-dim);
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.footer-nav #footer-addon-manager:hover,
+.footer-nav #footer-addon-manager:focus-visible {
+  color: var(--accent2);
+}
+.footer-nav #footer-addon-manager:focus-visible {
+  outline: 2px solid var(--accent2);
+  outline-offset: 4px;
+  border-radius: 3px;
+}
