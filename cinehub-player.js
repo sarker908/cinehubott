@@ -37,7 +37,11 @@
                             <input type="range" class="chp-seek" min="0" max="1000" value="0" step="1">
                         </div>
                         <div class="chp-controls-row">
-                            <button class="chp-btn chp-play" title="Play/Pause"><i class="fas fa-play"></i></button>
+                            <button class="chp-btn chp-play" title="Play/Pause (Space)"><i class="fas fa-play"></i></button>
+                            <button class="chp-btn chp-skip-back" title="Back 10 seconds (←)" aria-label="Back 10 seconds"><i class="fas fa-rotate-left"></i><span>10</span></button>
+                            <button class="chp-btn chp-skip-forward" title="Forward 10 seconds (→)" aria-label="Forward 10 seconds"><i class="fas fa-rotate-right"></i><span>10</span></button>
+                            <button class="chp-btn chp-prev-episode" title="Previous episode" aria-label="Previous episode" style="display:none"><i class="fas fa-backward-step"></i></button>
+                            <button class="chp-btn chp-next-episode" title="Next episode" aria-label="Next episode" style="display:none"><i class="fas fa-forward-step"></i></button>
                             <span class="chp-time">0:00 / 0:00</span>
                             <button class="chp-btn chp-mute" title="Mute"><i class="fas fa-volume-high"></i></button>
                             <input type="range" class="chp-volume" min="0" max="1" step="0.05" value="1">
@@ -70,6 +74,10 @@
             this.errorEl   = this.container.querySelector('.chp-error');
             this.seekEl    = this.container.querySelector('.chp-seek');
             this.playBtn   = this.container.querySelector('.chp-play');
+            this.skipBackBtn = this.container.querySelector('.chp-skip-back');
+            this.skipForwardBtn = this.container.querySelector('.chp-skip-forward');
+            this.prevEpisodeBtn = this.container.querySelector('.chp-prev-episode');
+            this.nextEpisodeBtn = this.container.querySelector('.chp-next-episode');
             this.timeEl    = this.container.querySelector('.chp-time');
             this.muteBtn   = this.container.querySelector('.chp-mute');
             this.volumeEl  = this.container.querySelector('.chp-volume');
@@ -92,6 +100,12 @@
             const v = this.video;
 
             this.playBtn.addEventListener('click', () => this.togglePlay());
+            this.skipBackBtn.addEventListener('click', () => this._seekBy(-10));
+            this.skipForwardBtn.addEventListener('click', () => this._seekBy(10));
+            this.prevEpisodeBtn.addEventListener('click', () => this.opts.onPreviousEpisode?.());
+            this.nextEpisodeBtn.addEventListener('click', () => this.opts.onNextEpisode?.());
+            this.prevEpisodeBtn.style.display = this.opts.onPreviousEpisode ? 'inline-flex' : 'none';
+            this.nextEpisodeBtn.style.display = this.opts.onNextEpisode ? 'inline-flex' : 'none';
             v.addEventListener('click', () => this.togglePlay());
             v.addEventListener('play',  () => { this._setPlayIcon(true); this._showControls(); });
             v.addEventListener('pause', () => { this._setPlayIcon(false); this._showControls(true); });
@@ -143,6 +157,24 @@
             document.addEventListener('click', () => {
                 this.container.querySelectorAll('.chp-menu.open').forEach(m => m.classList.remove('open'));
             });
+
+            this._keyboardHandler = (e) => {
+                if (!this.container.isConnected || this.container.offsetParent === null) return;
+                const target = e.target;
+                if (target && (target.matches('input, textarea, select, button') || target.isContentEditable)) return;
+                const key = e.key.toLowerCase();
+                if (key === ' ' || key === 'k') { e.preventDefault(); this.togglePlay(); }
+                else if (key === 'arrowleft' || key === 'j') { e.preventDefault(); this._seekBy(-10); }
+                else if (key === 'arrowright' || key === 'l') { e.preventDefault(); this._seekBy(10); }
+                else if (key === 'arrowup') { e.preventDefault(); v.volume = Math.min(1, v.volume + 0.05); v.muted = false; this.volumeEl.value = v.volume; }
+                else if (key === 'arrowdown') { e.preventDefault(); v.volume = Math.max(0, v.volume - 0.05); v.muted = v.volume === 0; this.volumeEl.value = v.volume; }
+                else if (key === 'm') { e.preventDefault(); v.muted = !v.muted; }
+                else if (key === 'f') { e.preventDefault(); this.toggleFullscreen(); }
+                else if (key === 'c') { e.preventDefault(); this._cycleSubtitles(); }
+                else return;
+                this._showControls();
+            };
+            document.addEventListener('keydown', this._keyboardHandler);
 
             // auto-hide controls while playing — mouse for desktop, touch for mobile
             this.root.addEventListener('mousemove', () => this._showControls());
@@ -234,6 +266,27 @@
         togglePlay() {
             if (this.video.paused) this.video.play().catch(() => {});
             else this.video.pause();
+        }
+
+        _seekBy(seconds) {
+            const v = this.video;
+            if (!v || !isFinite(v.duration)) return;
+            v.currentTime = Math.max(0, Math.min(v.duration, v.currentTime + seconds));
+            this._showControls();
+        }
+
+        _cycleSubtitles() {
+            const tracks = this.video?.textTracks;
+            if (!tracks || !tracks.length) return;
+            const showing = Array.from(tracks).findIndex(track => track.mode === 'showing');
+            for (let i = 0; i < tracks.length; i++) tracks[i].mode = 'disabled';
+            if (showing < tracks.length - 1) tracks[showing + 1].mode = 'showing';
+            const active = this.ccMenu.querySelector('.chp-menu-item[data-idx="' + (showing + 1) + '"]');
+            if (active) this._setActiveSubtitleButton(active);
+            else {
+                const off = this.ccMenu.querySelector('[data-lang="off"]');
+                if (off) this._setActiveSubtitleButton(off);
+            }
         }
 
         // ── loading a ranked list of direct streams ──
@@ -578,6 +631,7 @@
             this._destroyHls();
             this._stopSilentAudioWatch();
             clearTimeout(this.controlsHideTimer);
+            if (this._keyboardHandler) document.removeEventListener('keydown', this._keyboardHandler);
             if (this._extSubtitleUrl) { URL.revokeObjectURL(this._extSubtitleUrl); this._extSubtitleUrl = null; }
             if (this.video) {
                 this.video.pause();
