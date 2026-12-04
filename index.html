@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>CineHub — Stream Movies & TV</title>
+    <link rel="stylesheet" href="https://vjs.zencdn.net/8.24.2/video-js.css">
     <link rel="stylesheet" href="styles.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -11,7 +12,9 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9409585697534335"
      crossorigin="anonymous"></script>
-    <!-- hls.js — powers the CineHub direct-source player when native HLS isn't available -->
+    <!-- Video.js direct-player interface; hls.js retains adaptive-stream recovery and track support. -->
+    <script src="https://vjs.zencdn.net/8.24.2/video.min.js"></script>
+    <!-- hls.js — powers HLS playback when native HLS is unavailable -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.13/hls.min.js"></script>
 </head>
 <body>
