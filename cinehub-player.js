@@ -162,7 +162,7 @@
             this._populateSubtitleMenu(stream.subtitles);
             this._resetAudioMenu();
 
-            const isDash = stream.streamType === 'dash' || /\\.mpd(?:$|[?#])/i.test(stream.url || '') || /dash/i.test(stream.mimeType || '');
+            const isDash = stream.streamType === 'dash' || /\.mpd(?:$|[?#])/i.test(stream.url || '') || /dash/i.test(stream.mimeType || '');
             const isAdaptive = stream.streamType === 'hls' || isDash || /mpegurl/i.test(stream.mimeType || '');
             if (isAdaptive && global.shaka && global.shaka.Player && global.shaka.Player.isBrowserSupported()) {
                 const loaded = await this._loadWithShaka(stream, isDash);
@@ -174,6 +174,14 @@
                 }
                 // Shaka couldn't load this URL; continue with the existing
                 // HLS.js/native fallback rather than abandoning the source.
+            }
+
+            if (stream.streamType === 'dash') {
+                // DASH requires Shaka (native HTML5 video does not play .mpd).
+                // If Shaka is unavailable or rejects the manifest, move to the
+                // next returned direct source instead of treating the manifest as a video file.
+                this._handlePlaybackError();
+                return;
             }
 
             if (stream.streamType === 'hls') {
