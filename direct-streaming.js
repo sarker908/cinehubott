@@ -167,9 +167,27 @@
 
     function inferQuality(stream) {
         const text = [stream.name, stream.title, stream.description].filter(Boolean).join(' ');
-        const match = text.match(/\b(2160|1440|1080|720|576|480|360)p\b/i);
+        const match = text.match(/\\b(2160|1440|1080|720|576|480|360)p\\b/i);
         if (match) return Number(match[1]);
-        return /\b4k\b/i.test(text) ? 2160 : 0;
+        return /\\b4k\\b/i.test(text) ? 2160 : 0;
+    }
+
+    function detectAudioLanguage(stream) {
+        // Only keep sources whose audio language is explicitly identifiable.
+        // Subtitle languages are deliberately ignored.
+        const explicit = String(stream.language || '').trim().toLowerCase();
+        const labels = [explicit, stream.name, stream.title, stream.description]
+            .filter(Boolean).join(' ').toLowerCase();
+
+        const hasEnglish = /\\b(english|eng|en)\\b/.test(explicit) ||
+            /\\b(english audio|english dub|eng dub|eng audio|\\[en\\]|\\(en\\))\\b/i.test(labels);
+        const hasHindi = /\\b(hindi|hin|hi)\\b/.test(explicit) ||
+            /\\b(hindi audio|hindi dub|hin dub|hin audio|\\[hi\\]|\\(hi\\))\\b/i.test(labels);
+
+        if (hasEnglish && !hasHindi) return 'English';
+        if (hasHindi && !hasEnglish) return 'Hindi';
+        // Ambiguous multi-language or unlabelled sources are excluded.
+        return '';
     }
 
     function normalizeStream(stream, addonName) {
@@ -207,15 +225,17 @@
             }))
             : [];
 
+        const language = detectAudioLanguage(stream);
+        if (!language) return null;
+
         const quality = inferQuality(stream);
-        const language = stream.language || '';
         return {
             url: url.href,
             provider: String(addonName || 'Direct source').slice(0, 90),
             quality,
             streamType: isHls ? 'hls' : isDash ? 'dash' : 'file',
             mimeType: isHls ? 'application/x-mpegURL' : isDash ? 'application/dash+xml' : mimeType,
-            language: String(language).slice(0, 32),
+            language,
             subtitles
         };
     }
