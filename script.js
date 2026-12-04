@@ -2054,18 +2054,8 @@ async function renderDirectSources(request, resumeSeconds, autoPlay = false) {
     const sourceRequestId = ++directSourceRequestId;
     directSourcesSection.hidden = false;
     directSourcesEmpty.style.display = 'none';
-    directSourceCountBadge.textContent = 'Checking…';
-    // Keep the add-on area visible and show source-card-shaped placeholders
-    // while all enabled add-ons are queried in parallel.
-    directSourcesGrid.innerHTML = `
-        <div class="direct-loading-preview" role="status" aria-live="polite">
-            <div class="direct-loading-heading"><i class="fas fa-spinner fa-spin"></i> Checking add-on sources…</div>
-            <div class="direct-loading-cards" aria-hidden="true">
-                <div class="source-card direct-loading-card"><span class="direct-loading-line direct-loading-line-title"></span><span class="direct-loading-line direct-loading-line-meta"></span><span class="direct-loading-line direct-loading-line-action"></span></div>
-                <div class="source-card direct-loading-card"><span class="direct-loading-line direct-loading-line-title"></span><span class="direct-loading-line direct-loading-line-meta"></span><span class="direct-loading-line direct-loading-line-action"></span></div>
-                <div class="source-card direct-loading-card"><span class="direct-loading-line direct-loading-line-title"></span><span class="direct-loading-line direct-loading-line-meta"></span><span class="direct-loading-line direct-loading-line-action"></span></div>
-            </div>
-        </div>`;
+    directSourceCountBadge.textContent = '';
+    directSourcesGrid.innerHTML = '';
 
     let recommendations = [];
     try {
