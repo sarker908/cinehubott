@@ -161,7 +161,8 @@
     function inferQuality(stream) {
         const text = [stream.name, stream.title, stream.description].filter(Boolean).join(' ');
         const match = text.match(/\b(2160|1440|1080|720|576|480|360)p\b/i);
-        return match ? Number(match[1]) : 0;
+        if (match) return Number(match[1]);
+        return /\b4k\b/i.test(text) ? 2160 : 0;
     }
 
     function normalizeStream(stream, addonName) {
