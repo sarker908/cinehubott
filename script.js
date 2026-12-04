@@ -385,6 +385,63 @@ async function api(endpoint, params = {}) {
     return r.json();
 }
 
+// Find other movies that share TMDB keywords with the current movie.
+async function loadMovieKeywordMatches(movieId, requestId) {
+    const section = streamingInfo.querySelector('[data-keyword-recommendations-section]');
+    const labels = section?.querySelector('[data-keyword-labels]');
+    const list = section?.querySelector('[data-keyword-movie-list]');
+    if (!section || !labels || !list) return;
+
+    try {
+        const keywordData = await api(`movie/${movieId}/keywords`);
+        if (requestId !== activeDetailRequest || currentItem?.id != movieId) return;
+        const keywords = keywordData.keywords || keywordData.results || [];
+        if (!keywords.length) {
+            labels.textContent = 'TMDB has no keywords for this movie.';
+            section.remove();
+            return;
+        }
+
+        const keywordIds = keywords.map(keyword => Number(keyword.id)).filter(Number.isFinite);
+        const keywordNames = keywords.map(keyword => keyword.name).filter(Boolean);
+        labels.textContent = 'Matching keywords: ' + keywordNames.slice(0, 8).join(' · ');
+
+        if (!keywordIds.length) {
+            list.innerHTML = '<p class="movie-muted">No keyword matches are available.</p>';
+            return;
+        }
+
+        // TMDB uses "|" for OR matching, so a result can share any keyword.
+        const matches = await api('discover/movie', {
+            with_keywords: keywordIds.join('|'),
+            sort_by: 'popularity.desc',
+            include_adult: false,
+            page: 1
+        });
+        if (requestId !== activeDetailRequest || currentItem?.id != movieId) return;
+
+        const results = (matches.results || [])
+            .filter(item => item.id !== Number(movieId) && item.poster_path)
+            .slice(0, 16);
+
+        if (!results.length) {
+            list.innerHTML = '<p class="movie-muted">No movies with matching keywords were found.</p>';
+            return;
+        }
+
+        list.innerHTML = results.map(item => `
+            <button class="movie-related-card" type="button" data-related-movie="${Number(item.id)}" title="Open ${escHtml(item.title || 'movie')}">
+                <img src="${item.poster_path ? IMG + 'w342' + item.poster_path : PLACEHOLDER}" alt="${escHtml(item.title || 'Movie poster')}" loading="lazy" onerror="this.src='${PLACEHOLDER}'">
+                <span>${escHtml(item.title || 'Untitled')}</span>
+            </button>`).join('');
+    } catch (error) {
+        if (requestId !== activeDetailRequest) return;
+        console.warn('Could not load TMDB keyword matches:', error);
+        labels.textContent = 'Keyword recommendations could not be loaded.';
+        list.innerHTML = '';
+    }
+}
+
 // ── GENRES ───────────────────────────────────────────
 async function fetchGenres(type, select) {
     const d = await api(`genre/${type}/list`);
@@ -1566,6 +1623,7 @@ window.openMovieStream = async function(movieId) {
         currentItem = { ...movie, media_type:'movie', imdb_id:imdb, progress:saved?.progress || 0,
             lastSource:saved?.lastSource || null, runtimeMin:movie.runtime || null };
         streamingInfo.innerHTML = buildMovieDetails(movie);
+        loadMovieKeywordMatches(movie.id, requestId);
         if (playbackTitleLabel) playbackTitleLabel.textContent = movie.title || 'Movie';
         mountTitleStreamingOptions();
         loadWatchProviders('movie', movieId, requestId);
@@ -1918,6 +1976,12 @@ function buildMovieDetails(movie) {
             <section class="movie-detail-section">
                 <div class="movie-detail-section-heading"><h2>More Like This</h2></div>
                 <div class="movie-related-list">${relatedMarkup}</div>
+            </section>
+
+            <section class="movie-detail-section" data-keyword-recommendations-section>
+                <div class="movie-detail-section-heading"><h2>Movies with Shared Keywords</h2></div>
+                <p class="movie-muted" data-keyword-labels>Finding movies with matching keywords…</p>
+                <div class="movie-related-list" data-keyword-movie-list></div>
             </section>
         </div>
     `;
