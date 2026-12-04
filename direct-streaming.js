@@ -165,11 +165,23 @@
         }
         if (!['http:', 'https:'].includes(url.protocol)) return null;
 
-        const rawType = String(stream.type || '').toLowerCase();
-        const isHls = rawType.includes('hls') || /\.m3u8(?:$|\?)/i.test(url.pathname + url.search);
-        // CineHub's player supports HLS and ordinary browser-playable media.
+        const rawType = String(stream.type || '').toLowerCase().trim();
+        const pathAndQuery = url.pathname + url.search;
+        const isHls = rawType.includes('hls') || rawType.includes('mpegurl') || /\.m3u8(?:$|\?)/i.test(pathAndQuery);
+        // CineHub's player supports HLS and browser-playable progressive media.
         // DASH manifests and torrent/infoHash-only streams are not passed to it.
-        if (rawType.includes('dash') || /\.mpd(?:$|\?)/i.test(url.pathname + url.search)) return null;
+        if (rawType.includes('dash') || /\.mpd(?:$|\?)/i.test(pathAndQuery)) return null;
+
+        // Preserve only known, browser-relevant MIME types. Do not guess MP4
+        // for signed/extensionless URLs: the server's Content-Type must decide.
+        const knownMimeTypes = ['video/mp4', 'video/webm', 'video/ogg', 'application/ogg'];
+        const declaredMime = rawType.split(';')[0];
+        let mimeType = knownMimeTypes.includes(declaredMime) ? declaredMime : '';
+        if (!mimeType) {
+            if (/\.mp4(?:$|\?)/i.test(pathAndQuery)) mimeType = 'video/mp4';
+            else if (/\.webm(?:$|\?)/i.test(pathAndQuery)) mimeType = 'video/webm';
+            else if (/\.(?:ogv|ogg)(?:$|\?)/i.test(pathAndQuery)) mimeType = 'video/ogg';
+        }
 
         const subtitles = Array.isArray(stream.subtitles)
             ? stream.subtitles.filter(item => item && item.url).map(item => ({
@@ -185,6 +197,7 @@
             provider: String(addonName || 'Direct source').slice(0, 90),
             quality,
             streamType: isHls ? 'hls' : 'file',
+            mimeType: isHls ? 'application/x-mpegURL' : mimeType,
             language: String(language).slice(0, 32),
             subtitles
         };
