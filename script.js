@@ -181,6 +181,15 @@ let activeDetailRequest = 0;
 let activeEpisodeRequest = 0;
 let activeSeasonRequest = 0;
 let directSourceRequestId = 0;
+let directSourceAbortController = null;
+
+function cancelDirectSourceLookup() {
+    directSourceRequestId++;
+    if (directSourceAbortController) {
+        directSourceAbortController.abort();
+        directSourceAbortController = null;
+    }
+}
 
 
 // Streaming
@@ -1599,6 +1608,7 @@ function openPlaybackLayer() {
     document.body.classList.add('cinehub-playing');
 }
 function closePlaybackLayer() {
+    cancelDirectSourceLookup();
     activePlaybackMode = null;
     activeEmbeddedSource = null;
     activeEpisodeRequest++;
@@ -1613,7 +1623,7 @@ function resetPlaybackForNewTitle() {
     activeEmbeddedSource = null;
     activeEpisodeRequest++;
     activeSeasonRequest++;
-    directSourceRequestId++;
+    cancelDirectSourceLookup();
     stopStreaming();
     closePlaybackLayerVisualOnly();
     episodeNavBar.style.display = 'none';
@@ -2191,7 +2201,10 @@ function renderSources(imdb, type, season, episode, lastSource) {
 // stream fails, playback simply stops and the embedded list below remains
 // available for the user to pick from manually.
 async function renderDirectSources(request, resumeSeconds, autoPlay = false) {
-    const sourceRequestId = ++directSourceRequestId;
+    cancelDirectSourceLookup();
+    const sourceRequestId = directSourceRequestId;
+    directSourceAbortController = new AbortController();
+    const lookupSignal = directSourceAbortController.signal;
     directSourcesSection.hidden = false;
     directSourcesEmpty.style.display = 'none';
     directSourceCountBadge.textContent = 'Checking…';
@@ -2199,12 +2212,12 @@ async function renderDirectSources(request, resumeSeconds, autoPlay = false) {
 
     let recommendations = [];
     try {
-        recommendations = await window.CineHubDirectStreaming.StreamingManager.getRecommendedStreams(request);
+        recommendations = await window.CineHubDirectStreaming.StreamingManager.getRecommendedStreams(request, lookupSignal);
     } catch (e) {
-        console.error('Add-on stream query failed', e);
+        if (e.name !== 'AbortError') console.error('Add-on stream query failed', e);
     }
 
-    if (sourceRequestId !== directSourceRequestId || !currentItem ||
+    if (lookupSignal.aborted || sourceRequestId !== directSourceRequestId || !currentItem ||
         currentItem.id != request.tmdbId || currentItem.imdb_id !== request.imdbId ||
         currentItem.media_type !== request.type ||
         (request.type === 'tv' && (currentItem.season != request.season || currentItem.episode != request.episode))) {
@@ -2248,22 +2261,16 @@ async function renderDirectSources(request, resumeSeconds, autoPlay = false) {
         (resolutionGroups.length === 1 ? ' resolution' : ' resolutions');
 
     resolutionGroups.forEach(group => {
-        const addonNames = [...new Set(group.streams.map(stream => stream.provider))];
         const card = document.createElement('button');
         card.type = 'button';
         card.className = 'direct-addon-choice direct-resolution-choice';
-        card.innerHTML = `
-            <span class="direct-addon-choice-name">${group.label}</span>
-            <span class="direct-addon-choice-action">${group.streams.length} sources · ${addonNames.length} add-ons</span>
-        `;
+        card.textContent = group.label;
         card.addEventListener('click', () => {
             directSourcesGrid.querySelectorAll('.direct-addon-choice').forEach(choice => {
                 choice.disabled = true;
                 choice.classList.remove('is-testing');
             });
             card.classList.add('is-testing');
-            card.querySelector('.direct-addon-choice-action').innerHTML =
-                '<i class="fas fa-spinner fa-spin" aria-hidden="true"></i> Trying sources…';
             openPlaybackLayer();
             loadDirectStreams(group.streams, 0, 0);
         });
@@ -3085,7 +3092,7 @@ function closeStreamingModal(fromHistory = false) {
     activeDetailRequest++;
     activeEpisodeRequest++;
     activeSeasonRequest++;
-    directSourceRequestId++;
+    cancelDirectSourceLookup();
     closePlaybackLayerVisualOnly();
     closeModal(streamingModal);
     stopStreaming();
