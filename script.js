@@ -732,7 +732,7 @@ function refreshDevUI() {
     const on = window.CH_isDevMode ? window.CH_isDevMode() : false;
     if (devDiagToggle) devDiagToggle.style.display = on ? 'inline-flex' : 'none';
     const link = $('footer-addon-manager');
-    if (link) link.style.display = on ? 'inline' : 'none';
+    if (link) link.style.display = 'inline';
     if (!on && diagnosticsPanel) diagnosticsPanel.style.display = 'none';
 }
 
@@ -2075,15 +2075,17 @@ async function renderDirectSources(request, resumeSeconds, autoPlay = false) {
 
     directSourcesGrid.innerHTML = '';
 
+    directSourcesSection.hidden = false;
     if (!top.length) {
         directSourceCountBadge.textContent = '0 sources';
-        directSourcesEmpty.style.display = 'none';
-        directSourcesSection.hidden = true;
+        directSourcesEmpty.textContent = 'No playable links returned. Check that HdHub is enabled in Add-ons. If it is enabled, the add-on may not have a matching stream for this title or its server may be unavailable.';
+        directSourcesEmpty.style.display = 'block';
+        directSourcesGrid.innerHTML = '';
         directPlayerWrap.style.display = 'none';
         return;
     }
 
-    directSourcesSection.hidden = false;
+    directSourcesEmpty.style.display = 'none';
     directSourceCountBadge.textContent = `${top.length} sources`;
     if (autoPlay && top.length) {
         loadDirectStreams(top, 0, resumeSeconds || 0);
