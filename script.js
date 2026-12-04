@@ -2159,6 +2159,12 @@ function loadDirectStreams(streams, startIndex, resumeSeconds) {
             onEnded: () => {
                 if (currentItem?.media_type === 'tv') navigateEpisode(1); // auto-next episode
             },
+            onPreviousEpisode: () => {
+                if (currentItem?.media_type === 'tv') navigateEpisode(-1);
+            },
+            onNextEpisode: () => {
+                if (currentItem?.media_type === 'tv') navigateEpisode(1);
+            },
             // Direct addons almost never return subtitle URLs themselves, so
             // this is what actually powers the CC menu's "search" entries —
             // reuses the same Subdl lookup as the rest of CineHub, converted
