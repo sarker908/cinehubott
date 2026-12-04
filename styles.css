@@ -4885,3 +4885,26 @@ html { overflow-x: hidden; }
   outline-offset: 4px;
   border-radius: 3px;
 }
+
+
+/* One independent resolution card per add-on stream option */
+.direct-quality-card {
+  appearance: none;
+  width: 100%;
+  min-height: 104px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 5px;
+  cursor: pointer;
+  color: var(--text);
+  font: inherit;
+}
+.direct-quality-card .source-card-name {
+  font-size: 15px;
+  font-weight: 700;
+}
+.direct-quality-card .source-card-cta {
+  margin-top: 5px;
+}
