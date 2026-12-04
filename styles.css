@@ -4818,3 +4818,26 @@ html { overflow-x: hidden; }
   border-radius: 10px;
   background: rgba(255,255,255,.025);
 }
+
+
+/* Built-in add-on source identification */
+.addon-links-section[hidden] { display: none !important; }
+.addon-provider-label {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 5px;
+  padding: 2px 7px;
+  border: 1px solid rgba(200,16,46,.28);
+  border-radius: 5px;
+  color: var(--accent);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  vertical-align: middle;
+}
+.addon-links-section .sources-subtext {
+  margin: -5px 0 12px;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+.addon-link-card .source-card-name { color: var(--text); }
