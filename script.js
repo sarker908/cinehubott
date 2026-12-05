@@ -1601,23 +1601,39 @@ async function renderStreamtapeSources() {
 
 function playStreamtapeFile(file) {
     if (!currentItem || !file?.linkid) return;
+
     activePlaybackMode = 'streamtape';
     activeEmbeddedSource = null;
+    pendingPlayback = null;
+    pendingStreamtapeUrl = null;
+
     openPlaybackLayer();
     playerWrap.style.display = 'block';
     nowPlayingLabel.textContent = currentItem.title || currentItem.name || 'Now Playing';
-    activeSourceName.textContent = 'Streamtape · Video.js';
+    activeSourceName.textContent = 'Streamtape';
     if (activeQuality) activeQuality.textContent = '';
+
     currentItem.lastSource = 'streamtape';
     saveContinue(currentItem, 'streamtape');
-    playerIframeWrap.innerHTML = `
-        <div class="cinehub-native-player">
-            <div class="cinehub-movi-loading"><span class="streamtape-spinner"></span><span>Preparing Video.js player…</span></div>
-        </div>`;
-    playerWrap.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    loadStreamtapeNativePlayer(file);
-}
 
+    // Use Streamtape's own embedded player. No direct media URL, Video.js,
+    // MIME guessing, or Cloudflare media proxy is involved in playback.
+    const embedUrl = `https://streamtape.com/e/${encodeURIComponent(file.linkid)}`;
+    playerIframeWrap.innerHTML = `
+        <iframe
+            id="active-player-iframe"
+            src="${embedUrl}"
+            title="Streamtape player"
+            allow="autoplay; fullscreen; picture-in-picture"
+            allowfullscreen
+            scrolling="no"
+            frameborder="0">
+        </iframe>`;
+
+    playerWrap.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    startProgressTracking();
+    notify('Loading Streamtape player', 'info');
+}
 async function loadMoviStreamtapePlayer(file) {
     const requestId = (window.streamtapePlayerRequestId || 0) + 1;
     window.streamtapePlayerRequestId = requestId;
