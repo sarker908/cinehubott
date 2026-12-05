@@ -4747,3 +4747,37 @@ html { overflow-x: hidden; }
     max-width: calc(88vh * 16 / 9) !important;
   }
 }
+
+
+/* Video.js skin for CineHub Streamtape direct playback. */
+.cinehub-native-player .video-js {
+  width: 100% !important;
+  aspect-ratio: 16 / 9;
+  height: auto !important;
+  max-height: 85vh;
+  background: #000;
+  font-family: inherit;
+}
+.cinehub-native-player .video-js .vjs-tech {
+  object-fit: contain;
+}
+.cinehub-native-player .video-js .vjs-control-bar {
+  display: flex !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  background: linear-gradient(transparent, rgba(0,0,0,.9));
+}
+.cinehub-native-player .video-js .vjs-big-play-button {
+  border: 2px solid rgba(255,255,255,.9);
+  border-radius: 50%;
+  width: 2.4em;
+  height: 2.4em;
+  line-height: 2.2em;
+  margin: 0;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%,-50%);
+}
+@media(max-width:700px) {
+  .cinehub-native-player .video-js { max-height: 65vh; }
+}
