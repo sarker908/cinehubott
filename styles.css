@@ -4786,3 +4786,55 @@ html { overflow-x: hidden; }
 @media(max-width:700px) {
   .cinehub-native-player .video-js { max-height: 65vh; }
 }
+
+
+/* Movi Player stage for MKV, HEVC, multi-audio and embedded subtitles. */
+.cinehub-movi-shell {
+  width: 100%;
+  min-height: 360px;
+  background: #000;
+}
+.cinehub-movi-player {
+  display: block;
+  width: 100%;
+  height: min(82vh, 900px);
+  min-height: 360px;
+  max-height: 900px;
+  background: #000;
+  color: #fff;
+}
+.cinehub-movi-status {
+  min-height: 34px;
+  padding: 9px 13px;
+  background: #111217;
+  color: #b8bac4;
+  font-size: 12px;
+}
+.cinehub-movi-loading,
+.cinehub-movi-error {
+  min-height: 360px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 13px;
+  padding: 28px;
+  text-align: center;
+  background: #08090c;
+  color: #fff;
+}
+.cinehub-movi-error span,
+.cinehub-movi-error small {
+  max-width: 680px;
+  color: #b5b7c0;
+  line-height: 1.6;
+}
+@media (max-width: 700px) {
+  .cinehub-movi-shell,
+  .cinehub-movi-loading,
+  .cinehub-movi-error { min-height: 240px; }
+  .cinehub-movi-player {
+    height: 62vh;
+    min-height: 240px;
+  }
+}
