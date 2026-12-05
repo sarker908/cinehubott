@@ -4702,3 +4702,48 @@ html { overflow-x: hidden; }
 @media (max-width: 700px) {
   .playback-layer #player-wrap { width: 100% !important; }
 }
+
+
+/* Larger CineHub playback stage for desktop and laptop screens. */
+.playback-layer #player-wrap {
+  width: 100% !important;
+  max-width: 1500px !important;
+  margin: 0 auto !important;
+}
+.playback-layer #player-wrap .player-iframe-wrap-outer {
+  width: 100% !important;
+  display: flex !important;
+  justify-content: center !important;
+  align-items: flex-start !important;
+}
+.playback-layer #player-wrap #player-iframe-wrap {
+  position: relative !important;
+  flex: 0 1 auto !important;
+  width: min(100%, 1500px, calc(85vh * 16 / 9)) !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  aspect-ratio: 16 / 9 !important;
+  overflow: hidden !important;
+  background: #000 !important;
+}
+.playback-layer #player-wrap #player-iframe-wrap > .player-iframe-wrap,
+.playback-layer #player-wrap #player-iframe-wrap iframe,
+.playback-layer #player-wrap #player-iframe-wrap > .player-iframe-wrap > iframe {
+  position: absolute !important;
+  inset: 0 !important;
+  display: block !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  margin: 0 !important;
+  border: 0 !important;
+}
+@media (max-width: 700px) {
+  .playback-layer #player-wrap { max-width: 100% !important; }
+  .playback-layer #player-wrap #player-iframe-wrap {
+    width: 100% !important;
+    max-width: calc(88vh * 16 / 9) !important;
+  }
+}
