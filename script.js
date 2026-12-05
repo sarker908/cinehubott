@@ -1735,6 +1735,16 @@ function loadStreamtapeNativePlayer(file) {
     ensureVideoJs().then(() => {
         if (requestId !== window.streamtapePlayerRequestId) return;
         const mediaUrl = `${STREAMTAPE_WORKER_URL}/api/proxy/${encodeURIComponent(file.linkid)}`;
+        const extension = String(file.name || '').split('.').pop().toLowerCase();
+        const mediaTypes = {
+            mp4: 'video/mp4',
+            m4v: 'video/mp4',
+            mov: 'video/quicktime',
+            webm: 'video/webm',
+            ogv: 'video/ogg',
+            mkv: 'video/x-matroska'
+        };
+        const mediaType = mediaTypes[extension] || 'video/mp4';
         playerIframeWrap.innerHTML = `
             <div class="cinehub-native-player">
                 <video id="streamtape-native-video" class="video-js vjs-big-play-centered" controls playsinline preload="metadata"></video>
@@ -1849,7 +1859,7 @@ function loadStreamtapeNativePlayer(file) {
             refreshTracks();
             startProgressTracking();
         });
-        videoJsPlayer.src({ src: mediaUrl });
+        videoJsPlayer.src({ src: mediaUrl, type: mediaType });
         videoJsPlayer.one('loadstart', () => {
             if (requestId === window.streamtapePlayerRequestId) status.textContent = 'Loading media through CineHub Worker…';
         });
