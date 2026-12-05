@@ -1603,14 +1603,22 @@ function playStreamtapeFile(file) {
     if (!currentItem || !file?.linkid) return;
     activePlaybackMode = 'streamtape';
     activeEmbeddedSource = null;
-    pendingStreamtapeUrl = `https://streamtape.com/e/${encodeURIComponent(file.linkid)}`;
+    const embedUrl = `https://streamtape.com/e/${encodeURIComponent(file.linkid)}?color=220,35,60`;
+    pendingStreamtapeUrl = null;
     openPlaybackLayer();
     playerWrap.style.display = 'block';
     playerIframeWrap.innerHTML = `
-        <div class="streamtape-loading">
-            <span class="streamtape-spinner"></span>
-            <strong>Preparing Streamtape player</strong>
-            <small>Requesting a temporary playback link…</small>
+        <div class="player-iframe-wrap">
+            <iframe
+                id="active-player-iframe"
+                src="${embedUrl}"
+                title="Streamtape video player"
+                allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+                allowfullscreen
+                referrerpolicy="no-referrer"
+                scrolling="no"
+                frameborder="0">
+            </iframe>
         </div>
     `;
     nowPlayingLabel.textContent = currentItem.title || currentItem.name || 'Now Playing';
@@ -1619,9 +1627,8 @@ function playStreamtapeFile(file) {
     currentItem.lastSource = 'streamtape';
     saveContinue(currentItem, 'streamtape');
     playerWrap.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    loadStreamtapeNativePlayer(file);
+    startProgressTracking();
 }
-
 function streamtapeFallback(message) {
     playerIframeWrap.innerHTML = `
         <div class="streamtape-fallback">
