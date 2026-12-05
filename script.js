@@ -1603,31 +1603,16 @@ function playStreamtapeFile(file) {
     if (!currentItem || !file?.linkid) return;
     activePlaybackMode = 'streamtape';
     activeEmbeddedSource = null;
-    const embedUrl = `https://streamtape.com/e/${encodeURIComponent(file.linkid)}?color=220,35,60`;
-    pendingStreamtapeUrl = null;
+    pendingStreamtapeUrl = `https://streamtape.com/e/${encodeURIComponent(file.linkid)}?color=220,35,60`;
     openPlaybackLayer();
     playerWrap.style.display = 'block';
-    playerIframeWrap.innerHTML = `
-        <div class="player-iframe-wrap">
-            <iframe
-                id="active-player-iframe"
-                src="${embedUrl}"
-                title="Streamtape video player"
-                allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-                allowfullscreen
-                referrerpolicy="no-referrer"
-                scrolling="no"
-                frameborder="0">
-            </iframe>
-        </div>
-    `;
     nowPlayingLabel.textContent = currentItem.title || currentItem.name || 'Now Playing';
     activeSourceName.textContent = 'Streamtape';
     if (activeQuality) activeQuality.textContent = '';
     currentItem.lastSource = 'streamtape';
     saveContinue(currentItem, 'streamtape');
     playerWrap.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    startProgressTracking();
+    loadStreamtapeNativePlayer(file);
 }
 function streamtapeFallback(message) {
     playerIframeWrap.innerHTML = `
@@ -1661,7 +1646,7 @@ function loadStreamtapeNativePlayer(file) {
             if (!data.ok || !data.url) throw new Error(data.error || 'No playable media URL returned');
             playerIframeWrap.innerHTML = `
                 <div class="cinehub-native-player">
-                    <video id="streamtape-native-video" controls playsinline preload="metadata">
+                    <video id="streamtape-native-video" class="video-js vjs-big-play-centered" controls playsinline preload="metadata">
                         <source src="${data.url}" type="video/mp4">
                     </video>
                     <div class="streamtape-track-bar">
@@ -1672,6 +1657,20 @@ function loadStreamtapeNativePlayer(file) {
                     <p class="streamtape-track-status" id="streamtape-track-status">Checking available tracks…</p>
                 </div>`;
             const video = $('streamtape-native-video');
+            let videoJsPlayer = null;
+            if (window.videojs) {
+                videoJsPlayer = window.videojs(video, {
+                    controls: true,
+                    responsive: true,
+                    fluid: true,
+                    aspectRatio: '16:9',
+                    playbackRates: [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2],
+                    controlBar: { pictureInPictureToggle: true, volumePanel: { inline: false } }
+                });
+                videoJsPlayer.on('error', () => {
+                    if (requestId === window.streamtapePlayerRequestId) streamtapeFallback('This file or codec is not supported by the browser player. Opening Streamtape’s compatible player instead.');
+                });
+            }
             const audioSelect = $('streamtape-audio-track');
             const subtitleSelect = $('streamtape-subtitle-track');
             const status = $('streamtape-track-status');
