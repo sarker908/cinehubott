@@ -2936,6 +2936,21 @@ function createContinueCard(item) {
             </button>
         </div>
     `;
+    card.setAttribute('role', 'button');
+    card.setAttribute('tabindex', '0');
+    card.setAttribute('aria-label', `Open ${item.title || 'title'} details`);
+    card.style.cursor = 'pointer';
+    const openItem = () => window.resumeItem(item.id, item.type, item.lastSource || '');
+    card.addEventListener('click', event => {
+        if (event.target.closest('button')) return;
+        openItem();
+    });
+    card.addEventListener('keydown', event => {
+        if ((event.key === 'Enter' || event.key === ' ') && !event.target.closest('button')) {
+            event.preventDefault();
+            openItem();
+        }
+    });
     return card;
 }
 
