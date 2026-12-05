@@ -1603,25 +1603,71 @@ function playStreamtapeFile(file) {
     if (!currentItem || !file?.linkid) return;
     activePlaybackMode = 'streamtape';
     activeEmbeddedSource = null;
-    const streamtapeUrl = `https://streamtape.com/e/${encodeURIComponent(file.linkid)}?color=220,35,60`;
     openPlaybackLayer();
     playerWrap.style.display = 'block';
     nowPlayingLabel.textContent = currentItem.title || currentItem.name || 'Now Playing';
-    activeSourceName.textContent = 'Streamtape';
+    activeSourceName.textContent = 'Streamtape · Movi Player';
     if (activeQuality) activeQuality.textContent = '';
     currentItem.lastSource = 'streamtape';
     saveContinue(currentItem, 'streamtape');
     playerIframeWrap.innerHTML = `
-        <iframe id="active-player-iframe"
-            src="${streamtapeUrl}"
-            title="Streamtape video player"
-            allowfullscreen
-            scrolling="no"
-            referrerpolicy="no-referrer"
-            allow="autoplay; fullscreen; picture-in-picture"
-            frameborder="0"></iframe>`;
+        <div class="cinehub-movi-shell">
+            <div class="cinehub-movi-loading"><span class="streamtape-spinner"></span><span>Preparing MKV / multi-audio player…</span></div>
+        </div>`;
     playerWrap.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    startProgressTracking();
+    loadMoviStreamtapePlayer(file);
+}
+
+async function loadMoviStreamtapePlayer(file) {
+    const requestId = (window.streamtapePlayerRequestId || 0) + 1;
+    window.streamtapePlayerRequestId = requestId;
+    const shell = playerIframeWrap.querySelector('.cinehub-movi-shell');
+    const showError = message => {
+        if (requestId !== window.streamtapePlayerRequestId || !shell?.isConnected) return;
+        shell.innerHTML = `<div class="cinehub-movi-error"><strong>Movi Player could not open this Streamtape file.</strong><span>${escHtml(message)}</span><small>The direct media URL must allow CORS and HTTP range requests for MKV playback.</small></div>`;
+    };
+
+    try {
+        await import('https://cdn.jsdelivr.net/npm/movi-player/dist/element.js');
+        await customElements.whenDefined('movi-player');
+        if (requestId !== window.streamtapePlayerRequestId || !shell?.isConnected) return;
+
+        const response = await fetch(`${STREAMTAPE_WORKER_URL}/api/stream/${encodeURIComponent(file.linkid)}`);
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok || !data.ok || !data.url) {
+            throw new Error(data.error || 'Streamtape did not return a direct media URL.');
+        }
+        if (requestId !== window.streamtapePlayerRequestId || !shell?.isConnected) return;
+
+        shell.innerHTML = '';
+        const player = document.createElement('movi-player');
+        player.className = 'cinehub-movi-player';
+        player.setAttribute('controls', '');
+        player.setAttribute('showtitle', '');
+        player.setAttribute('playsinline', '');
+        player.setAttribute('src', data.url);
+        player.setAttribute('title', currentItem?.title || currentItem?.name || 'CineHub');
+        shell.appendChild(player);
+
+        const status = document.createElement('div');
+        status.className = 'cinehub-movi-status';
+        status.textContent = 'Loading media and detecting embedded audio/subtitle tracks…';
+        shell.appendChild(status);
+
+        player.addEventListener('trackschange', () => {
+            const audio = player.player?.getAudioTracks?.() || [];
+            const subtitles = player.player?.getSubtitleTracks?.() || [];
+            status.textContent = `${audio.length} audio track(s) · ${subtitles.length} subtitle track(s). Use the player settings menu to switch tracks.`;
+        });
+        player.addEventListener('error', event => {
+            const detail = event.detail?.message || event.detail || 'The media request failed. Check Streamtape CORS and range support.';
+            status.textContent = `Playback error: ${String(detail)}`;
+        });
+        startProgressTracking();
+    } catch (error) {
+        console.error('Movi Player setup failed:', error);
+        showError(error?.message || 'Unable to load Movi Player.');
+    }
 }
 function streamtapeFallback(message) {
     if (!pendingStreamtapeUrl) return;
