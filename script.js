@@ -1629,27 +1629,12 @@ async function loadMoviStreamtapePlayer(file) {
     };
 
     try {
-        // Create and redeem the ticket in the viewer's browser. This keeps both
-        // API calls on the same public client IP instead of Cloudflare's egress IP.
-        const api = 'https://api.streamtape.com';
-        const ticketResponse = await fetch(`${api}/file/dlticket?file=${encodeURIComponent(file.linkid)}`);
-        if (!ticketResponse.ok) throw new Error(`Ticket request returned HTTP ${ticketResponse.status}`);
-        const ticketData = await ticketResponse.json();
-        if (ticketData.status !== 200 || !ticketData.result?.ticket) {
-            throw new Error(ticketData.msg || 'Streamtape did not issue a download ticket.');
-        }
-        const waitSeconds = Math.max(0, Math.min(Number(ticketData.result.wait_time) || 0, 30));
-        if (waitSeconds) await new Promise(resolve => setTimeout(resolve, waitSeconds * 1000));
-        if (requestId !== window.streamtapePlayerRequestId || !shell?.isConnected) return;
-
-        const downloadUrl = new URL(`${api}/file/dl`);
-        downloadUrl.searchParams.set('file', file.linkid);
-        downloadUrl.searchParams.set('ticket', ticketData.result.ticket);
-        const downloadResponse = await fetch(downloadUrl);
-        if (!downloadResponse.ok) throw new Error(`Download-link request returned HTTP ${downloadResponse.status}`);
-        const downloadData = await downloadResponse.json();
-        if (downloadData.status !== 200 || !downloadData.result?.url) {
-            throw new Error(downloadData.msg || 'Streamtape did not return a media URL.');
+        // Resolve the Streamtape ticket through the existing Cloudflare Worker.
+        // This avoids browser-side Streamtape API calls and their CORS failures.
+        const response = await fetch(`${STREAMTAPE_WORKER_URL}/api/stream/${encodeURIComponent(file.linkid)}`);
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok || !data.ok || !data.url) {
+            throw new Error(data.error || `Streamtape resolver returned HTTP ${response.status}`);
         }
         if (requestId !== window.streamtapePlayerRequestId || !shell?.isConnected) return;
 
@@ -1665,7 +1650,7 @@ async function loadMoviStreamtapePlayer(file) {
         player.setAttribute('playsinline', '');
         player.setAttribute('crossorigin', 'anonymous');
         player.setAttribute('preload', 'metadata');
-        player.setAttribute('src', downloadData.result.url);
+        player.setAttribute('src', data.url);
         player.setAttribute('title', title);
         shell.appendChild(player);
 
