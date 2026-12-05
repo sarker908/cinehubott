@@ -2786,7 +2786,7 @@ function createContinueCard(item) {
             <div class="card-title">${escHtml(item.title)}</div>
             <div class="card-meta">
                 ${item.type === 'tv' ? `<span class="card-year">S${item.season} E${item.episode}</span>` : '<span class="card-year">Movie</span>'}
-                ${item.lastSource ? `<span class="card-rating" style="color:var(--text-muted);font-size:10px">${escHtml(item.lastSource === 'direct' ? 'Direct Source' : getEmbeddedSourceLabel(item.lastSource))}</span>` : ''}
+                ${item.lastSource ? `<span class="card-rating" style="color:var(--text-muted);font-size:10px">${escHtml(item.lastSource === 'direct' ? 'Direct Source' : item.lastSource === 'streamtape' ? 'Streamtape' : getEmbeddedSourceLabel(item.lastSource))}</span>` : ''}
             </div>
             <div class="continue-bar">
                 <div class="progress-bar-mini"><div class="progress-bar-mini-fill" style="width:${Math.max(item.progress ?? 5, 2)}%"></div></div>
