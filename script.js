@@ -1603,7 +1603,7 @@ function playStreamtapeFile(file) {
     if (!currentItem || !file?.linkid) return;
     activePlaybackMode = 'streamtape';
     activeEmbeddedSource = null;
-    pendingStreamtapeUrl = `https://streamtape.com/e/${encodeURIComponent(file.linkid)}?color=220,35,60`;
+    const streamtapeUrl = `https://streamtape.com/e/${encodeURIComponent(file.linkid)}?color=220,35,60`;
     openPlaybackLayer();
     playerWrap.style.display = 'block';
     nowPlayingLabel.textContent = currentItem.title || currentItem.name || 'Now Playing';
@@ -1611,8 +1611,17 @@ function playStreamtapeFile(file) {
     if (activeQuality) activeQuality.textContent = '';
     currentItem.lastSource = 'streamtape';
     saveContinue(currentItem, 'streamtape');
+    playerIframeWrap.innerHTML = `
+        <iframe id="active-player-iframe"
+            src="${streamtapeUrl}"
+            title="Streamtape video player"
+            allowfullscreen
+            scrolling="no"
+            referrerpolicy="no-referrer"
+            allow="autoplay; fullscreen; picture-in-picture"
+            frameborder="0"></iframe>`;
     playerWrap.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    loadStreamtapeNativePlayer(file);
+    startProgressTracking();
 }
 function streamtapeFallback(message) {
     if (!pendingStreamtapeUrl) return;
