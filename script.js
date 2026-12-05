@@ -1732,127 +1732,133 @@ function ensureVideoJs() {
 function loadStreamtapeNativePlayer(file) {
     const requestId = (window.streamtapePlayerRequestId || 0) + 1;
     window.streamtapePlayerRequestId = requestId;
-    ensureVideoJs().then(() => fetch(`${STREAMTAPE_WORKER_URL}/api/stream/${encodeURIComponent(file.linkid)}`))
-        .then(response => response.ok ? response.json() : response.json().catch(() => ({})).then(data => { throw new Error(data.error || 'Direct playback endpoint is not deployed yet'); }))
-        .then(data => {
-            if (requestId !== window.streamtapePlayerRequestId || !playerWrap.isConnected) return;
-            if (!data.ok || !data.url) throw new Error(data.error || 'No playable media URL returned');
-            playerIframeWrap.innerHTML = `
-                <div class="cinehub-native-player">
-                    <video id="streamtape-native-video" class="video-js vjs-big-play-centered" controls playsinline preload="metadata">
-                        <source src="${data.url}" type="video/mp4">
-                    </video>
-                    <div class="streamtape-track-bar">
-                        <label>Audio <select id="streamtape-audio-track" disabled><option>Detecting…</option></select></label>
-                        <label>Subtitles <select id="streamtape-subtitle-track"><option value="-1">Off</option></select></label>
-                        <label class="streamtape-subtitle-upload"><i class="fas fa-file-upload"></i> Load subtitle<input id="streamtape-subtitle-file" type="file" accept=".srt,.vtt,text/vtt,application/x-subrip"></label>
-                    </div>
-                    <p class="streamtape-track-status" id="streamtape-track-status">Checking available tracks…</p>
-                </div>`;
-            const video = $('streamtape-native-video');
-            const videoJsPlayer = window.videojs(video, {
-                    controls: true,
-                    responsive: true,
-                    fluid: true,
-                    aspectRatio: '16:9',
-                    playbackRates: [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2],
-                    controlBar: { pictureInPictureToggle: true, volumePanel: { inline: false } }
-            });
-            videoJsPlayer.on('error', () => {
-                const error = videoJsPlayer.error();
-                if (requestId === window.streamtapePlayerRequestId) {
-                    const message = error?.message || 'Video.js could not play this file or codec.';
-                    const status = $('streamtape-track-status');
-                    if (status) status.textContent = message;
-                }
-            });
-            const audioSelect = $('streamtape-audio-track');
-            const subtitleSelect = $('streamtape-subtitle-track');
+    ensureVideoJs().then(() => {
+        if (requestId !== window.streamtapePlayerRequestId) return;
+        const mediaUrl = `${STREAMTAPE_WORKER_URL}/api/proxy/${encodeURIComponent(file.linkid)}`;
+        playerIframeWrap.innerHTML = `
+            <div class="cinehub-native-player">
+                <video id="streamtape-native-video" class="video-js vjs-big-play-centered" controls playsinline preload="metadata"></video>
+                <div class="streamtape-track-bar">
+                    <label>Audio <select id="streamtape-audio-track" disabled><option>Detecting…</option></select></label>
+                    <label>Subtitles <select id="streamtape-subtitle-track"><option value="-1">Off</option></select></label>
+                    <label class="streamtape-subtitle-upload"><i class="fas fa-file-upload"></i> Load subtitle<input id="streamtape-subtitle-file" type="file" accept=".srt,.vtt,text/vtt,application/x-subrip"></label>
+                </div>
+                <p class="streamtape-track-status" id="streamtape-track-status">Connecting to Streamtape…</p>
+            </div>`;
+        const video = $('streamtape-native-video');
+        const videoJsPlayer = window.videojs(video, {
+            controls: true,
+            responsive: true,
+            fluid: true,
+            aspectRatio: '16:9',
+            playbackRates: [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2],
+            controlBar: { pictureInPictureToggle: true, volumePanel: { inline: false } }
+        });
+        videoJsPlayer.on('error', () => {
+            if (requestId !== window.streamtapePlayerRequestId) return;
+            const error = videoJsPlayer.error();
             const status = $('streamtape-track-status');
-            let localSubtitleUrl = null;
+            const code = error?.code;
+            const reasons = {
+                1: 'Playback was aborted.',
+                2: 'Network error while loading the Streamtape media. Check the Worker response and connection.',
+                3: 'The browser received the media but could not decode its format or codec.',
+                4: 'The browser rejected the media source or its MIME type.'
+            };
+            if (status) status.textContent = reasons[code] || error?.message || 'Video.js could not play this media.';
+        });
 
-            const refreshTracks = () => {
-                const audioTracks = video.audioTracks;
-                audioSelect.innerHTML = '';
-                if (audioTracks && audioTracks.length) {
-                    audioSelect.disabled = false;
-                    Array.from(audioTracks).forEach((track, index) => {
-                        const option = document.createElement('option');
-                        option.value = String(index);
-                        option.textContent = track.label || track.language || `Audio ${index + 1}`;
-                        audioSelect.appendChild(option);
-                    });
-                    const active = Array.from(audioTracks).findIndex(track => track.enabled);
-                    audioSelect.value = String(active >= 0 ? active : 0);
-                    status.textContent = `${audioTracks.length} audio track(s) detected.`;
-                } else {
-                    audioSelect.disabled = true;
-                    audioSelect.innerHTML = '<option>Not exposed by browser</option>';
-                    status.textContent = 'The browser does not expose selectable audio tracks for this stream.';
-                }
+        const audioSelect = $('streamtape-audio-track');
+        const subtitleSelect = $('streamtape-subtitle-track');
+        const status = $('streamtape-track-status');
+        let localSubtitleUrl = null;
 
-                subtitleSelect.innerHTML = '<option value="-1">Off</option>';
-                const textTracks = video.textTracks;
-                if (textTracks) Array.from(textTracks).forEach((track, index) => {
+        const refreshTracks = () => {
+            const audioTracks = video.audioTracks;
+            audioSelect.innerHTML = '';
+            if (audioTracks && audioTracks.length) {
+                audioSelect.disabled = false;
+                Array.from(audioTracks).forEach((track, index) => {
                     const option = document.createElement('option');
                     option.value = String(index);
-                    option.textContent = track.label || track.language || `Subtitle ${index + 1}`;
-                    subtitleSelect.appendChild(option);
+                    option.textContent = track.label || track.language || `Audio ${index + 1}`;
+                    audioSelect.appendChild(option);
                 });
-                if (textTracks?.length) status.textContent += ` ${textTracks.length} subtitle track(s) detected.`;
-                else status.textContent += ' No embedded subtitle tracks were exposed.';
-            };
+                const active = Array.from(audioTracks).findIndex(track => track.enabled);
+                audioSelect.value = String(active >= 0 ? active : 0);
+                status.textContent = `${audioTracks.length} audio track(s) detected.`;
+            } else {
+                audioSelect.disabled = true;
+                audioSelect.innerHTML = '<option>Not exposed by browser</option>';
+                status.textContent = 'The browser does not expose selectable audio tracks for this stream.';
+            }
 
-            audioSelect.addEventListener('change', () => {
-                if (!video.audioTracks) return;
-                Array.from(video.audioTracks).forEach((track, index) => { track.enabled = index === Number(audioSelect.value); });
+            subtitleSelect.innerHTML = '<option value="-1">Off</option>';
+            const textTracks = video.textTracks;
+            if (textTracks) Array.from(textTracks).forEach((track, index) => {
+                const option = document.createElement('option');
+                option.value = String(index);
+                option.textContent = track.label || track.language || `Subtitle ${index + 1}`;
+                subtitleSelect.appendChild(option);
             });
-            subtitleSelect.addEventListener('change', () => {
-                if (!video.textTracks) return;
-                Array.from(video.textTracks).forEach((track, index) => { track.mode = index === Number(subtitleSelect.value) ? 'showing' : 'disabled'; });
-            });
-            $('streamtape-subtitle-file')?.addEventListener('change', async event => {
-                const selected = event.target.files?.[0];
-                if (!selected) return;
-                try {
-                    const raw = await selected.text();
-                    const vtt = /\\.vtt$/i.test(selected.name) ? raw : srtToVtt(raw);
-                    const blob = new Blob([vtt], { type: 'text/vtt' });
-                    if (localSubtitleUrl) URL.revokeObjectURL(localSubtitleUrl);
-                    localSubtitleUrl = URL.createObjectURL(blob);
-                    const track = document.createElement('track');
-                    track.kind = 'subtitles';
-                    track.label = selected.name.replace(/\\.(srt|vtt)$/i, '');
-                    track.srclang = 'und';
-                    track.src = localSubtitleUrl;
-                    track.default = true;
-                    video.appendChild(track);
-                    track.addEventListener('load', () => {
-                        const index = video.textTracks.length - 1;
-                        video.textTracks[index].mode = 'showing';
-                        const option = document.createElement('option');
-                        option.value = String(index);
-                        option.textContent = track.label;
-                        subtitleSelect.appendChild(option);
-                        subtitleSelect.value = String(index);
-                        status.textContent = 'External subtitle loaded.';
-                    });
-                } catch (error) {
-                    status.textContent = 'Could not read that subtitle file.';
-                }
-            });
-            video.addEventListener('loadedmetadata', refreshTracks);
-            video.addEventListener('loadeddata', () => { refreshTracks(); startProgressTracking(); });
-            video.addEventListener('error', () => {
-                if (requestId === window.streamtapePlayerRequestId) streamtapeFallback('This file format cannot be played directly in your browser. Use the Streamtape hosted player instead.');
-            });
-            if (video.readyState >= 1) refreshTracks();
-        })
-        .catch(error => {
-            if (requestId !== window.streamtapePlayerRequestId) return;
-            console.warn('Streamtape native player:', error);
-            streamtapeFallback(error.message);
+            if (textTracks?.length) status.textContent += ` ${textTracks.length} subtitle track(s) detected.`;
+            else status.textContent += ' No embedded subtitle tracks were exposed.';
+        };
+
+        audioSelect.addEventListener('change', () => {
+            if (!video.audioTracks) return;
+            Array.from(video.audioTracks).forEach((track, index) => { track.enabled = index === Number(audioSelect.value); });
         });
+        subtitleSelect.addEventListener('change', () => {
+            if (!video.textTracks) return;
+            Array.from(video.textTracks).forEach((track, index) => { track.mode = index === Number(subtitleSelect.value) ? 'showing' : 'disabled'; });
+        });
+        $('streamtape-subtitle-file')?.addEventListener('change', async event => {
+            const selected = event.target.files?.[0];
+            if (!selected) return;
+            try {
+                const raw = await selected.text();
+                const vtt = /\\.vtt$/i.test(selected.name) ? raw : srtToVtt(raw);
+                const blob = new Blob([vtt], { type: 'text/vtt' });
+                if (localSubtitleUrl) URL.revokeObjectURL(localSubtitleUrl);
+                localSubtitleUrl = URL.createObjectURL(blob);
+                const track = document.createElement('track');
+                track.kind = 'subtitles';
+                track.label = selected.name.replace(/\\.(srt|vtt)$/i, '');
+                track.srclang = 'und';
+                track.src = localSubtitleUrl;
+                track.default = true;
+                video.appendChild(track);
+                track.addEventListener('load', () => {
+                    const index = video.textTracks.length - 1;
+                    video.textTracks[index].mode = 'showing';
+                    const option = document.createElement('option');
+                    option.value = String(index);
+                    option.textContent = track.label;
+                    subtitleSelect.appendChild(option);
+                    subtitleSelect.value = String(index);
+                    status.textContent = 'External subtitle loaded.';
+                });
+            } catch (error) {
+                status.textContent = 'Could not read that subtitle file.';
+            }
+        });
+
+        video.addEventListener('loadedmetadata', refreshTracks);
+        video.addEventListener('loadeddata', () => {
+            refreshTracks();
+            startProgressTracking();
+        });
+        videoJsPlayer.src({ src: mediaUrl });
+        videoJsPlayer.one('loadstart', () => {
+            if (requestId === window.streamtapePlayerRequestId) status.textContent = 'Loading media through CineHub Worker…';
+        });
+    }).catch(error => {
+        if (requestId !== window.streamtapePlayerRequestId) return;
+        console.error('Streamtape Video.js setup failed:', error);
+        const shell = playerIframeWrap.querySelector('.cinehub-native-player');
+        if (shell) shell.innerHTML = `<p class="streamtape-track-status">${escHtml(error.message || 'Could not initialize Video.js.')}</p>`;
+    });
 }
 
 window.loadPendingStreamtape = function() {
