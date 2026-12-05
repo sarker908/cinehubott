@@ -1622,13 +1622,37 @@ async function loadMoviStreamtapePlayer(file) {
     const requestId = (window.streamtapePlayerRequestId || 0) + 1;
     window.streamtapePlayerRequestId = requestId;
     const shell = playerIframeWrap.querySelector('.cinehub-movi-shell');
-    const title = currentItem?.title || currentItem?.name || 'CineHub';
+    const title = currentItem?.title || currentItem?.name || 'Now Playing';
     const showError = message => {
         if (requestId !== window.streamtapePlayerRequestId || !shell?.isConnected) return;
-        shell.innerHTML = `<div class="cinehub-movi-error"><strong>Movi Player could not open this Streamtape file.</strong><span>${escHtml(message)}</span><small>The Streamtape connection or the media response failed. Check the details above.</small></div>`;
+        shell.innerHTML = `<div class="cinehub-movi-error"><strong>Streamtape direct playback failed.</strong><span>${escHtml(message)}</span><small>If this says “Failed to fetch”, Streamtape may block browser-side API requests with CORS.</small></div>`;
     };
 
     try {
+        // Create and redeem the ticket in the viewer's browser. This keeps both
+        // API calls on the same public client IP instead of Cloudflare's egress IP.
+        const api = 'https://api.streamtape.com';
+        const ticketResponse = await fetch(`${api}/file/dlticket?file=${encodeURIComponent(file.linkid)}`);
+        if (!ticketResponse.ok) throw new Error(`Ticket request returned HTTP ${ticketResponse.status}`);
+        const ticketData = await ticketResponse.json();
+        if (ticketData.status !== 200 || !ticketData.result?.ticket) {
+            throw new Error(ticketData.msg || 'Streamtape did not issue a download ticket.');
+        }
+        const waitSeconds = Math.max(0, Math.min(Number(ticketData.result.wait_time) || 0, 30));
+        if (waitSeconds) await new Promise(resolve => setTimeout(resolve, waitSeconds * 1000));
+        if (requestId !== window.streamtapePlayerRequestId || !shell?.isConnected) return;
+
+        const downloadUrl = new URL(`${api}/file/dl`);
+        downloadUrl.searchParams.set('file', file.linkid);
+        downloadUrl.searchParams.set('ticket', ticketData.result.ticket);
+        const downloadResponse = await fetch(downloadUrl);
+        if (!downloadResponse.ok) throw new Error(`Download-link request returned HTTP ${downloadResponse.status}`);
+        const downloadData = await downloadResponse.json();
+        if (downloadData.status !== 200 || !downloadData.result?.url) {
+            throw new Error(downloadData.msg || 'Streamtape did not return a media URL.');
+        }
+        if (requestId !== window.streamtapePlayerRequestId || !shell?.isConnected) return;
+
         await import('https://cdn.jsdelivr.net/npm/movi-player/dist/element.js');
         await customElements.whenDefined('movi-player');
         if (requestId !== window.streamtapePlayerRequestId || !shell?.isConnected) return;
@@ -1641,15 +1665,14 @@ async function loadMoviStreamtapePlayer(file) {
         player.setAttribute('playsinline', '');
         player.setAttribute('crossorigin', 'anonymous');
         player.setAttribute('preload', 'metadata');
-        player.setAttribute('src', `${STREAMTAPE_WORKER_URL}/api/proxy/${encodeURIComponent(file.linkid)}`);
+        player.setAttribute('src', downloadData.result.url);
         player.setAttribute('title', title);
         shell.appendChild(player);
 
         const status = document.createElement('div');
         status.className = 'cinehub-movi-status';
-        status.textContent = 'Connecting to Streamtape and reading media tracks…';
+        status.textContent = 'Direct media URL received. Loading video and embedded tracks…';
         shell.appendChild(status);
-
         player.addEventListener('trackschange', () => {
             const audio = player.player?.getAudioTracks?.() || [];
             const subtitles = player.player?.getSubtitleTracks?.() || [];
@@ -1664,12 +1687,12 @@ async function loadMoviStreamtapePlayer(file) {
             status.textContent = `Playback error: ${String(detail)}`;
         });
         player.addEventListener('loadend', () => {
-            if (requestId === window.streamtapePlayerRequestId) status.textContent = 'Media loaded. Open the settings menu to choose audio and subtitles.';
+            if (requestId === window.streamtapePlayerRequestId) status.textContent = 'Media loaded. Open settings to choose audio and subtitles.';
         });
         startProgressTracking();
     } catch (error) {
-        console.error('Movi Player setup failed:', error);
-        showError(error?.message || 'Unable to load Movi Player.');
+        console.error('Streamtape browser-side playback setup failed:', error);
+        showError(error?.message || 'Unable to retrieve the direct media URL.');
     }
 }
 function streamtapeFallback(message) {
