@@ -1535,10 +1535,10 @@ let pendingStreamtapeUrl = null;
 
 function normalizeStreamtapeName(value) {
     return String(value || '').toLowerCase()
-        .replace(/\\.[a-z0-9]{2,5}$/i, '')
-        .replace(/[._\\-]+/g, ' ')
+        .replace(/\.[a-z0-9]{2,5}$/i, '')
+        .replace(/[._\-]+/g, ' ')
         .replace(/[^a-z0-9 ]/g, ' ')
-        .replace(/\\s+/g, ' ').trim();
+        .replace(/\s+/g, ' ').trim();
 }
 
 async function renderStreamtapeSources() {
@@ -1571,7 +1571,7 @@ async function renderStreamtapeSources() {
                 ];
                 return patterns.some(pattern => pattern.test(file.name));
             }
-            return !year || !/\\b(19|20)\\d{2}\\b/.test(file.name) || file.name.includes(year);
+            return !year || !/\b(19|20)\d{2}\b/.test(file.name) || file.name.includes(year);
         });
         if (!matches.length) {
             grid.innerHTML = '<div class="sources-empty-msg">No matching Streamtape file found for this title.</div>';
