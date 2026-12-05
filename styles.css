@@ -4838,3 +4838,79 @@ html { overflow-x: hidden; }
     min-height: 240px;
   }
 }
+
+
+/* Embedded playback layout: responsive 16:9 player with source switching
+   available inside the player view for both movies and TV episodes. */
+.playback-layer {
+    align-items: stretch;
+}
+.playback-layer #player-wrap {
+    width: 100%;
+    max-width: 1260px;
+    margin: 0 auto;
+}
+.playback-layer .player-iframe-wrap,
+.playback-layer .player-iframe-wrap-outer,
+.playback-layer .cinehub-movi-shell {
+    width: 100%;
+    min-width: 0;
+    background: #000;
+}
+.playback-layer .player-iframe-wrap iframe,
+.playback-layer .player-facade,
+.playback-layer .cinehub-movi-player,
+.playback-layer movi-player {
+    display: block;
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    max-height: 72vh;
+    aspect-ratio: 16 / 9;
+    border: 0;
+    background: #000;
+}
+.playback-layer .player-facade {
+    min-height: 280px;
+}
+.playback-layer .sources-section {
+    width: 100%;
+    max-width: 1260px;
+    margin: 8px auto 0;
+}
+.playback-layer .sources-grid {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+}
+.playback-layer .source-card {
+    min-height: 66px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+.playback-layer .source-card.last-used {
+    border-color: rgba(237, 41, 72, .7);
+    background: rgba(237, 41, 72, .1);
+}
+@media (max-width: 800px) {
+    .playback-layer {
+        padding: 12px;
+        gap: 12px;
+    }
+    .playback-layer .player-iframe-wrap iframe,
+    .playback-layer .player-facade,
+    .playback-layer .cinehub-movi-player,
+    .playback-layer movi-player {
+        max-height: 56vh;
+        min-height: 220px;
+    }
+    .playback-layer .playback-layer-header {
+        gap: 8px;
+    }
+    .playback-layer .playback-back-btn {
+        padding: 9px 10px;
+        font-size: 11px;
+    }
+    .playback-layer .sources-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
