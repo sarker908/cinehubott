@@ -4616,3 +4616,40 @@ html { overflow-x: hidden; }
 @keyframes streamtape-spin{to{transform:rotate(360deg)}}
 .streamtape-fallback-btn{padding:11px 17px;border:0;border-radius:8px;background:var(--accent);color:#fff;font-weight:700;cursor:pointer}
 @media(max-width:600px){.streamtape-track-bar{align-items:stretch}.streamtape-track-bar label{flex:1 1 100%;justify-content:space-between}.streamtape-track-bar select{flex:1;max-width:none}.cinehub-native-player video{max-height:56vh}}
+
+
+/* Final player sizing: keep embedded players at a centered 16:9 frame. */
+.playback-layer #player-wrap {
+  width: min(100%, 1180px) !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+}
+.playback-layer #player-iframe-wrap {
+  width: 100% !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  aspect-ratio: 16 / 9 !important;
+  margin: 0 auto !important;
+  overflow: hidden !important;
+  background: #000;
+}
+.playback-layer #player-iframe-wrap iframe,
+.playback-layer #player-iframe-wrap .player-iframe-wrap,
+.playback-layer #player-iframe-wrap .player-iframe-wrap iframe {
+  display: block !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  aspect-ratio: auto !important;
+  border: 0;
+}
+@media (max-width: 700px) {
+  .playback-layer #player-wrap {
+    width: 100% !important;
+  }
+  .playback-layer #player-iframe-wrap {
+    max-height: none !important;
+  }
+}
