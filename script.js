@@ -1654,7 +1654,7 @@ function loadStreamtapeNativePlayer(file) {
             if (!data.ok || !data.url) throw new Error(data.error || 'No playable media URL returned');
             playerIframeWrap.innerHTML = `
                 <div class="cinehub-native-player">
-                    <video id="streamtape-native-video" controls playsinline preload="metadata" crossorigin="anonymous">
+                    <video id="streamtape-native-video" controls playsinline preload="metadata">
                         <source src="${data.url}" type="video/mp4">
                     </video>
                     <div class="streamtape-track-bar">
