@@ -1476,28 +1476,8 @@ function createCard(item, type) {
 
 // ── STREAMING ─────────────────────────────────────────
 
-function mountPlaybackSourceOptions() {
-    if (!playbackLayer) return;
-    ['embedded-sources-section', 'streamtape-sources-section'].forEach(id => {
-        const section = $(id);
-        if (section && !playbackLayer.contains(section)) playbackLayer.appendChild(section);
-        if (section) section.hidden = false;
-    });
-}
-function restoreTitleSourceOptions() {
-    const target = streamingInfo?.querySelector('[data-title-streaming-options]');
-    if (!target) return;
-    ['embedded-sources-section', 'streamtape-sources-section'].forEach(id => {
-        const section = $(id);
-        if (section) {
-            target.appendChild(section);
-            section.hidden = false;
-        }
-    });
-}
 function openPlaybackLayer() {
     if (!playbackLayer) return;
-    mountPlaybackSourceOptions();
     playbackLayer.classList.add('is-open');
     playbackLayer.setAttribute('aria-hidden', 'false');
     document.body.classList.add('cinehub-playing');
@@ -1507,7 +1487,6 @@ function closePlaybackLayer() {
     activeEmbeddedSource = null;
     activeEpisodeRequest++;
     stopStreaming();
-    restoreTitleSourceOptions();
     playbackLayer?.classList.remove('is-open');
     playbackLayer?.setAttribute('aria-hidden', 'true');
     document.body.classList.remove('cinehub-playing');
@@ -1527,7 +1506,6 @@ function resetPlaybackForNewTitle() {
     sourceCountBadge.textContent = '';
 }
 function closePlaybackLayerVisualOnly() {
-    restoreTitleSourceOptions();
     playbackLayer?.classList.remove('is-open');
     playbackLayer?.setAttribute('aria-hidden', 'true');
     document.body.classList.remove('cinehub-playing');
