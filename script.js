@@ -1615,19 +1615,19 @@ function playStreamtapeFile(file) {
     loadStreamtapeNativePlayer(file);
 }
 function streamtapeFallback(message) {
+    if (!pendingStreamtapeUrl) return;
+    const streamtapeUrl = pendingStreamtapeUrl;
+    pendingStreamtapeUrl = null;
     playerIframeWrap.innerHTML = `
-        <div class="streamtape-fallback">
-            <p>${escHtml(message || 'The direct player is not available for this file yet.')}</p>
-            <button type="button" class="streamtape-fallback-btn" id="streamtape-embed-fallback">
-                <i class="fas fa-play"></i> Open Streamtape player
-            </button>
-        </div>`;
-    $('streamtape-embed-fallback')?.addEventListener('click', () => {
-        if (!pendingStreamtapeUrl) return;
-        playerIframeWrap.innerHTML = `<iframe id="active-player-iframe" src="${pendingStreamtapeUrl}?color=220,35,60" allowfullscreen scrolling="no" referrerpolicy="no-referrer" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" frameborder="0"></iframe>`;
-        pendingStreamtapeUrl = null;
-        startProgressTracking();
-    });
+        <iframe id="active-player-iframe"
+            src="${streamtapeUrl}"
+            title="Streamtape video player"
+            allowfullscreen
+            scrolling="no"
+            referrerpolicy="no-referrer"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+            frameborder="0"></iframe>`;
+    startProgressTracking();
 }
 
 function srtToVtt(source) {
