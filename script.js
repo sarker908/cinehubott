@@ -1584,9 +1584,9 @@ async function renderStreamtapeSources() {
             const card = document.createElement('div');
             card.className = 'source-card';
             if (item.lastSource === 'streamtape') card.classList.add('last-used');
+            card.classList.add('streamtape-source-card');
             card.innerHTML = `
-                <div class="source-card-name">${escHtml(file.name)}</div>
-                <div class="source-card-cta"><i class="fas fa-play-circle"></i> Play from Streamtape</div>
+                <span class="streamtape-source-label"><i class="fas fa-play-circle"></i><span>Streamtape</span></span>
             `;
             card.addEventListener('click', () => playStreamtapeFile(file));
             grid.appendChild(card);
