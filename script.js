@@ -1513,16 +1513,129 @@ function closePlaybackLayerVisualOnly() {
 function parkTitleStreamingOptions() {
     const parking = $('source-options-parking');
     const embedded = $('embedded-sources-section');
+    const streamtape = $('streamtape-sources-section');
     if (parking) {
         if (embedded) { parking.appendChild(embedded); embedded.hidden = true; }
+        if (streamtape) { parking.appendChild(streamtape); streamtape.hidden = true; }
     }
 }
 function mountTitleStreamingOptions() {
     const target = streamingInfo.querySelector('[data-title-streaming-options]');
     if (!target) return;
     const embedded = $('embedded-sources-section');
+    const streamtape = $('streamtape-sources-section');
     if (embedded) { target.appendChild(embedded); embedded.hidden = false; }
+    if (streamtape) { target.appendChild(streamtape); streamtape.hidden = false; }
+    renderStreamtapeSources();
 }
+const STREAMTAPE_WORKER_URL = 'https://old-frog-7abbcinehub-streamtape.niloy-sarker78.workers.dev';
+const STREAMTAPE_MOVIES_FOLDER = 'NloYaSeWp6I';
+let streamtapeRequestId = 0;
+let pendingStreamtapeUrl = null;
+
+function normalizeStreamtapeName(value) {
+    return String(value || '').toLowerCase()
+        .replace(/\\.[a-z0-9]{2,5}$/i, '')
+        .replace(/[._\\-]+/g, ' ')
+        .replace(/[^a-z0-9 ]/g, ' ')
+        .replace(/\\s+/g, ' ').trim();
+}
+
+async function renderStreamtapeSources() {
+    const grid = $('streamtape-sources-grid');
+    const badge = $('streamtape-count-badge');
+    const section = $('streamtape-sources-section');
+    if (!grid || !badge || !section || !currentItem) return;
+    const requestId = ++streamtapeRequestId;
+    const item = { ...currentItem };
+    grid.innerHTML = '<div class="sources-empty-msg">Checking your Streamtape files…</div>';
+    badge.textContent = 'Loading';
+    try {
+        const response = await fetch(`${STREAMTAPE_WORKER_URL}/api/files?folder=${STREAMTAPE_MOVIES_FOLDER}`);
+        if (!response.ok) throw new Error('Streamtape file list request failed');
+        const data = await response.json();
+        if (requestId !== streamtapeRequestId || !currentItem || currentItem.id !== item.id ||
+            currentItem.season !== item.season || currentItem.episode !== item.episode) return;
+        if (!data.ok || !Array.isArray(data.files)) throw new Error(data.error || 'Invalid file list');
+        const title = normalizeStreamtapeName(item.title || item.name);
+        const year = String((item.release_date || item.first_air_date || '').slice(0, 4));
+        let matches = data.files.filter(file => {
+            const name = normalizeStreamtapeName(file.name);
+            if (!title || !name.includes(title)) return false;
+            if (item.media_type === 'tv') {
+                const s = String(item.season || 1).padStart(2, '0');
+                const e = String(item.episode || 1).padStart(2, '0');
+                const patterns = [
+                    new RegExp('s0*' + Number(s) + '[ ._-]*e0*' + Number(e) + '(?![0-9])', 'i'),
+                    new RegExp('\\b' + Number(s) + 'x0*' + Number(e) + '(?![0-9])', 'i')
+                ];
+                return patterns.some(pattern => pattern.test(file.name));
+            }
+            return !year || !/\\b(19|20)\\d{2}\\b/.test(file.name) || file.name.includes(year);
+        });
+        if (!matches.length) {
+            grid.innerHTML = '<div class="sources-empty-msg">No matching Streamtape file found for this title.</div>';
+            badge.textContent = '0 matches';
+            return;
+        }
+        badge.textContent = `${matches.length} match${matches.length === 1 ? '' : 'es'}`;
+        grid.innerHTML = '';
+        matches.forEach(file => {
+            const card = document.createElement('div');
+            card.className = 'source-card';
+            if (item.lastSource === 'streamtape') card.classList.add('last-used');
+            card.innerHTML = `
+                <div class="source-card-name">${escHtml(file.name)}</div>
+                <div class="source-card-cta"><i class="fas fa-play-circle"></i> Play from Streamtape</div>
+            `;
+            card.addEventListener('click', () => playStreamtapeFile(file));
+            grid.appendChild(card);
+        });
+    } catch (error) {
+        if (requestId !== streamtapeRequestId) return;
+        console.error('Streamtape:', error);
+        grid.innerHTML = '<div class="sources-empty-msg">Could not load Streamtape files. Check your Worker connection.</div>';
+        badge.textContent = 'Unavailable';
+    }
+}
+
+function playStreamtapeFile(file) {
+    if (!currentItem || !file?.linkid) return;
+    activePlaybackMode = 'streamtape';
+    activeEmbeddedSource = null;
+    pendingStreamtapeUrl = `https://streamtape.com/e/${encodeURIComponent(file.linkid)}`;
+    openPlaybackLayer();
+    playerWrap.style.display = 'block';
+    playerIframeWrap.innerHTML = `
+        <div class="player-facade" onclick="loadPendingStreamtape()">
+            <div class="player-facade-btn"><i class="fas fa-play"></i></div>
+            <div class="player-facade-label">Click to play via Streamtape</div>
+        </div>
+    `;
+    nowPlayingLabel.textContent = currentItem.title || currentItem.name || 'Now Playing';
+    activeSourceName.textContent = 'Streamtape';
+    if (activeQuality) activeQuality.textContent = '';
+    currentItem.lastSource = 'streamtape';
+    saveContinue(currentItem, 'streamtape');
+    playerWrap.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+window.loadPendingStreamtape = function() {
+    if (!pendingStreamtapeUrl) return;
+    const url = pendingStreamtapeUrl;
+    playerIframeWrap.innerHTML = `
+        <iframe id="active-player-iframe" src="about:blank" allowfullscreen scrolling="no"
+            referrerpolicy="no-referrer"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+            frameborder="0"></iframe>
+    `;
+    const iframe = $('active-player-iframe');
+    setTimeout(() => { if (iframe) iframe.src = url; }, 60);
+    pendingStreamtapeUrl = null;
+    notify('Streaming via Streamtape', 'success');
+    startProgressTracking();
+};
+
 function renderWatchProviderMarkup(regionData, regionCode) {
     if (!regionData) return '<p class="watch-provider-empty">No streaming services are currently listed for this title in your region.</p>';
     const groups = [
@@ -2765,6 +2878,7 @@ window.stopStreaming = function() {
     stopSubtitles();
     stopProgressTracking();
     pendingPlayback = null;
+    pendingStreamtapeUrl = null;
 
 };
 
