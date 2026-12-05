@@ -1606,16 +1606,16 @@ function playStreamtapeFile(file) {
     openPlaybackLayer();
     playerWrap.style.display = 'block';
     nowPlayingLabel.textContent = currentItem.title || currentItem.name || 'Now Playing';
-    activeSourceName.textContent = 'Streamtape · Movi Player';
+    activeSourceName.textContent = 'Streamtape · Video.js';
     if (activeQuality) activeQuality.textContent = '';
     currentItem.lastSource = 'streamtape';
     saveContinue(currentItem, 'streamtape');
     playerIframeWrap.innerHTML = `
-        <div class="cinehub-movi-shell">
-            <div class="cinehub-movi-loading"><span class="streamtape-spinner"></span><span>Preparing MKV / multi-audio player…</span></div>
+        <div class="cinehub-native-player">
+            <div class="cinehub-movi-loading"><span class="streamtape-spinner"></span><span>Preparing Video.js player…</span></div>
         </div>`;
     playerWrap.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    loadMoviStreamtapePlayer(file);
+    loadStreamtapeNativePlayer(file);
 }
 
 async function loadMoviStreamtapePlayer(file) {
@@ -1702,10 +1702,37 @@ function srtToVtt(source) {
     return 'WEBVTT\\n\\n' + body;
 }
 
+let videoJsLibraryPromise = null;
+function ensureVideoJs() {
+    if (window.videojs) return Promise.resolve(window.videojs);
+    if (videoJsLibraryPromise) return videoJsLibraryPromise;
+    videoJsLibraryPromise = new Promise((resolve, reject) => {
+        if (!document.querySelector('link[data-cinehub-videojs]')) {
+            const css = document.createElement('link');
+            css.rel = 'stylesheet';
+            css.href = 'https://cdn.jsdelivr.net/npm/video.js@8/dist/video-js.min.css';
+            css.dataset.cinehubVideojs = 'true';
+            document.head.appendChild(css);
+        }
+        let script = document.querySelector('script[data-cinehub-videojs]');
+        if (!script) {
+            script = document.createElement('script');
+            script.src = 'https://cdn.jsdelivr.net/npm/video.js@8/dist/video.min.js';
+            script.dataset.cinehubVideojs = 'true';
+            script.async = true;
+            document.head.appendChild(script);
+        }
+        script.addEventListener('load', () => window.videojs ? resolve(window.videojs) : reject(new Error('Video.js loaded but its API is unavailable.')), { once: true });
+        script.addEventListener('error', () => reject(new Error('Could not load the Video.js library.')), { once: true });
+        if (window.videojs) resolve(window.videojs);
+    });
+    return videoJsLibraryPromise;
+}
+
 function loadStreamtapeNativePlayer(file) {
     const requestId = (window.streamtapePlayerRequestId || 0) + 1;
     window.streamtapePlayerRequestId = requestId;
-    fetch(`${STREAMTAPE_WORKER_URL}/api/stream/${encodeURIComponent(file.linkid)}`)
+    ensureVideoJs().then(() => fetch(`${STREAMTAPE_WORKER_URL}/api/stream/${encodeURIComponent(file.linkid)}`))
         .then(response => response.ok ? response.json() : response.json().catch(() => ({})).then(data => { throw new Error(data.error || 'Direct playback endpoint is not deployed yet'); }))
         .then(data => {
             if (requestId !== window.streamtapePlayerRequestId || !playerWrap.isConnected) return;
@@ -1723,20 +1750,22 @@ function loadStreamtapeNativePlayer(file) {
                     <p class="streamtape-track-status" id="streamtape-track-status">Checking available tracks…</p>
                 </div>`;
             const video = $('streamtape-native-video');
-            let videoJsPlayer = null;
-            if (window.videojs) {
-                videoJsPlayer = window.videojs(video, {
+            const videoJsPlayer = window.videojs(video, {
                     controls: true,
                     responsive: true,
                     fluid: true,
                     aspectRatio: '16:9',
                     playbackRates: [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2],
                     controlBar: { pictureInPictureToggle: true, volumePanel: { inline: false } }
-                });
-                videoJsPlayer.on('error', () => {
-                    if (requestId === window.streamtapePlayerRequestId) streamtapeFallback('This file or codec is not supported by the browser player. Opening Streamtape’s compatible player instead.');
-                });
-            }
+            });
+            videoJsPlayer.on('error', () => {
+                const error = videoJsPlayer.error();
+                if (requestId === window.streamtapePlayerRequestId) {
+                    const message = error?.message || 'Video.js could not play this file or codec.';
+                    const status = $('streamtape-track-status');
+                    if (status) status.textContent = message;
+                }
+            });
             const audioSelect = $('streamtape-audio-track');
             const subtitleSelect = $('streamtape-subtitle-track');
             const status = $('streamtape-track-status');
