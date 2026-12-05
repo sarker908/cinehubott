@@ -3559,7 +3559,7 @@ html { overflow-x: hidden; }
   .nav-search-panel { padding: 12px 14px 16px; }
   .nav-search-inner input { height: 48px; font-size: 14px; }
   .nav-search-trigger { display: none; }
-  .nav-suggestions { max-height: 58vh; }
+  .nav-suggestions { max-height: 76vh; }
 }
 
 
@@ -4543,11 +4543,16 @@ html { overflow-x: hidden; }
 
 /* Responsive player sizing for movies and TV episodes.
    Keep a consistent 16:9 frame and let it scale to the available viewport. */
+.playback-layer #player-wrap {
+  width: 100%;
+  max-width: 1680px;
+  margin-inline: auto;
+}
 .playback-layer #player-iframe-wrap {
   width: 100%;
   height: auto;
   min-height: 0;
-  max-height: min(68vh, 720px);
+  max-height: min(82vh, 960px);
   aspect-ratio: 16 / 9;
   overflow: hidden;
   background: #000;
@@ -4566,7 +4571,7 @@ html { overflow-x: hidden; }
 }
 @media (max-width: 700px) {
   .playback-layer #player-iframe-wrap {
-    max-height: min(56vh, 420px);
+    max-height: min(68vh, 600px);
   }
 }
 @media (max-height: 520px) {
