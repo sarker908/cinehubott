@@ -1622,21 +1622,15 @@ async function loadMoviStreamtapePlayer(file) {
     const requestId = (window.streamtapePlayerRequestId || 0) + 1;
     window.streamtapePlayerRequestId = requestId;
     const shell = playerIframeWrap.querySelector('.cinehub-movi-shell');
+    const title = currentItem?.title || currentItem?.name || 'CineHub';
     const showError = message => {
         if (requestId !== window.streamtapePlayerRequestId || !shell?.isConnected) return;
-        shell.innerHTML = `<div class="cinehub-movi-error"><strong>Movi Player could not open this Streamtape file.</strong><span>${escHtml(message)}</span><small>The direct media URL must allow CORS and HTTP range requests for MKV playback.</small></div>`;
+        shell.innerHTML = `<div class="cinehub-movi-error"><strong>Movi Player could not open this Streamtape file.</strong><span>${escHtml(message)}</span><small>The Streamtape connection or the media response failed. Check the details above.</small></div>`;
     };
 
     try {
         await import('https://cdn.jsdelivr.net/npm/movi-player/dist/element.js');
         await customElements.whenDefined('movi-player');
-        if (requestId !== window.streamtapePlayerRequestId || !shell?.isConnected) return;
-
-        const response = await fetch(`${STREAMTAPE_WORKER_URL}/api/stream/${encodeURIComponent(file.linkid)}`);
-        const data = await response.json().catch(() => ({}));
-        if (!response.ok || !data.ok || !data.url) {
-            throw new Error(data.error || 'Streamtape did not return a direct media URL.');
-        }
         if (requestId !== window.streamtapePlayerRequestId || !shell?.isConnected) return;
 
         shell.innerHTML = '';
@@ -1645,13 +1639,15 @@ async function loadMoviStreamtapePlayer(file) {
         player.setAttribute('controls', '');
         player.setAttribute('showtitle', '');
         player.setAttribute('playsinline', '');
-        player.setAttribute('src', data.url);
-        player.setAttribute('title', currentItem?.title || currentItem?.name || 'CineHub');
+        player.setAttribute('crossorigin', 'anonymous');
+        player.setAttribute('preload', 'metadata');
+        player.setAttribute('src', `${STREAMTAPE_WORKER_URL}/api/proxy/${encodeURIComponent(file.linkid)}`);
+        player.setAttribute('title', title);
         shell.appendChild(player);
 
         const status = document.createElement('div');
         status.className = 'cinehub-movi-status';
-        status.textContent = 'Loading media and detecting embedded audio/subtitle tracks…';
+        status.textContent = 'Connecting to Streamtape and reading media tracks…';
         shell.appendChild(status);
 
         player.addEventListener('trackschange', () => {
@@ -1659,9 +1655,16 @@ async function loadMoviStreamtapePlayer(file) {
             const subtitles = player.player?.getSubtitleTracks?.() || [];
             status.textContent = `${audio.length} audio track(s) · ${subtitles.length} subtitle track(s). Use the player settings menu to switch tracks.`;
         });
+        player.addEventListener('errordisplay', event => {
+            const detail = event.detail || {};
+            status.textContent = `Playback error: ${detail.message || detail.title || 'The media could not be decoded.'}`;
+        });
         player.addEventListener('error', event => {
-            const detail = event.detail?.message || event.detail || 'The media request failed. Check Streamtape CORS and range support.';
+            const detail = event.detail?.message || event.detail || 'The media request failed.';
             status.textContent = `Playback error: ${String(detail)}`;
+        });
+        player.addEventListener('loadend', () => {
+            if (requestId === window.streamtapePlayerRequestId) status.textContent = 'Media loaded. Open the settings menu to choose audio and subtitles.';
         });
         startProgressTracking();
     } catch (error) {
