@@ -1875,6 +1875,7 @@ async function loadEpisode(showId, imdb, season, episode, savedSource = null, au
             progress: saved?.progress || 0, lastSource: savedSource,
             runtimeMin: ep.runtime || show.episode_run_time?.[0] || null
         };
+        renderStreamtapeSources();
 
         currentEpLabel.textContent = `S${season} • E${episode} • ${ep.name || ''}`;
         if (playbackTitleLabel) playbackTitleLabel.textContent = `${show.name || 'Series'} · S${season} E${episode}`;
