@@ -1514,9 +1514,11 @@ function parkTitleStreamingOptions() {
     const parking = $('source-options-parking');
     const embedded = $('embedded-sources-section');
     const streamtape = $('streamtape-sources-section');
+    const doodstream = $('doodstream-sources-section');
     if (parking) {
         if (embedded) { parking.appendChild(embedded); embedded.hidden = true; }
         if (streamtape) { parking.appendChild(streamtape); streamtape.hidden = true; }
+        if (doodstream) { parking.appendChild(doodstream); doodstream.hidden = true; }
     }
 }
 function mountTitleStreamingOptions() {
@@ -1524,8 +1526,10 @@ function mountTitleStreamingOptions() {
     if (!target) return;
     const embedded = $('embedded-sources-section');
     const streamtape = $('streamtape-sources-section');
+    const doodstream = $('doodstream-sources-section');
     if (embedded) { target.appendChild(embedded); embedded.hidden = false; }
     if (streamtape) { target.appendChild(streamtape); streamtape.hidden = false; }
+    if (doodstream) { target.appendChild(doodstream); doodstream.hidden = false; }
     renderStreamtapeSources();
     renderDoodstreamSources();
 }
