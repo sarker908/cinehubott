@@ -1527,6 +1527,7 @@ function mountTitleStreamingOptions() {
     if (embedded) { target.appendChild(embedded); embedded.hidden = false; }
     if (streamtape) { target.appendChild(streamtape); streamtape.hidden = false; }
     renderStreamtapeSources();
+    renderDoodstreamSources();
 }
 const STREAMTAPE_WORKER_URL = 'https://old-frog-7abbcinehub-streamtape.niloy-sarker78.workers.dev';
 const STREAMTAPE_MOVIES_FOLDER = 'NloYaSeWp6I';
@@ -1586,7 +1587,7 @@ async function renderStreamtapeSources() {
             if (item.lastSource === 'streamtape') card.classList.add('last-used');
             card.classList.add('streamtape-source-card');
             card.innerHTML = `
-                <span class="streamtape-source-label"><i class="fas fa-play-circle"></i><span>Streamtape</span></span>
+                <span class="streamtape-source-label"><i class="fas fa-play-circle"></i><span>Source 1 · Streamtape</span></span>
             `;
             card.addEventListener('click', () => playStreamtapeFile(file));
             grid.appendChild(card);
@@ -1597,6 +1598,158 @@ async function renderStreamtapeSources() {
         grid.innerHTML = '<div class="sources-empty-msg">Could not load Streamtape files. Check your Worker connection.</div>';
         badge.textContent = 'Unavailable';
     }
+}
+
+
+const DOODSTREAM_WORKER_URL = STREAMTAPE_WORKER_URL;
+const DOODSTREAM_PAGE_SIZE = 200;
+const DOODSTREAM_CACHE_TTL = 5 * 60 * 1000;
+let doodstreamFilesCache = null;
+let doodstreamFilesCacheAt = 0;
+let doodstreamFilesPromise = null;
+let doodstreamRequestId = 0;
+
+function normalizeDoodstreamName(value) {
+    return String(value || '').toLowerCase()
+        .replace(/\\.[a-z0-9]{2,5}$/i, '')
+        .replace(/[._\\-]+/g, ' ')
+        .replace(/[^a-z0-9 ]/g, ' ')
+        .replace(/\\s+/g, ' ').trim();
+}
+
+async function getDoodstreamFiles(forceRefresh = false) {
+    if (!forceRefresh && doodstreamFilesCache &&
+        Date.now() - doodstreamFilesCacheAt < DOODSTREAM_CACHE_TTL) {
+        return doodstreamFilesCache;
+    }
+    if (!forceRefresh && doodstreamFilesPromise) return doodstreamFilesPromise;
+
+    doodstreamFilesPromise = (async () => {
+        const fetchPage = async page => {
+            const url = `${DOODSTREAM_WORKER_URL}/api/doodstream/files?page=${page}&per_page=${DOODSTREAM_PAGE_SIZE}`;
+            const response = await fetch(url);
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok || !data.ok || !Array.isArray(data.files)) {
+                throw new Error(data.error || `DoodStream library request failed (HTTP ${response.status})`);
+            }
+            return data;
+        };
+
+        const firstPage = await fetchPage(1);
+        const totalPages = Math.max(1, Number(firstPage.totalPages || 1));
+        const files = [...firstPage.files];
+
+        // Load every available page sequentially. This respects DoodStream's
+        // API rate limit and does not assume a fixed library size or page count.
+        for (let page = 2; page <= totalPages; page++) {
+            const data = await fetchPage(page);
+            files.push(...data.files);
+        }
+
+        doodstreamFilesCache = files;
+        doodstreamFilesCacheAt = Date.now();
+        return files;
+    })();
+
+    try {
+        return await doodstreamFilesPromise;
+    } finally {
+        doodstreamFilesPromise = null;
+    }
+}
+
+function doodstreamFileMatchesItem(file, item) {
+    const fileName = String(file.title || '');
+    const title = normalizeDoodstreamName(item.title || item.name);
+    if (!title || !normalizeDoodstreamName(fileName).includes(title)) return false;
+
+    if (item.media_type === 'tv') {
+        const season = Number(item.season || 1);
+        const episode = Number(item.episode || 1);
+        const patterns = [
+            new RegExp('s0*' + season + '[ ._-]*e0*' + episode + '(?![0-9])', 'i'),
+            new RegExp('\\\\b' + season + 'x0*' + episode + '(?![0-9])', 'i')
+        ];
+        return patterns.some(pattern => pattern.test(fileName));
+    }
+
+    const year = String((item.release_date || item.first_air_date || '').slice(0, 4));
+    return !year || !/\\b(19|20)\\d{2}\\b/.test(fileName) || fileName.includes(year);
+}
+
+async function renderDoodstreamSources() {
+    const grid = $('doodstream-sources-grid');
+    const badge = $('doodstream-count-badge');
+    if (!grid || !badge || !currentItem) return;
+
+    const requestId = ++doodstreamRequestId;
+    const item = { ...currentItem };
+    grid.innerHTML = '<div class="sources-empty-msg">Checking your DoodStream files…</div>';
+    badge.textContent = 'Loading';
+
+    try {
+        const files = await getDoodstreamFiles();
+        if (requestId !== doodstreamRequestId || !currentItem || currentItem.id !== item.id ||
+            currentItem.season !== item.season || currentItem.episode !== item.episode) return;
+
+        const matches = files.filter(file => file?.file_code && doodstreamFileMatchesItem(file, item));
+        if (!matches.length) {
+            grid.innerHTML = '<div class="sources-empty-msg">No matching DoodStream file found for this title.</div>';
+            badge.textContent = '0 matches';
+            return;
+        }
+
+        badge.textContent = `${matches.length} match${matches.length === 1 ? '' : 'es'}`;
+        grid.innerHTML = '';
+        matches.forEach(file => {
+            const card = document.createElement('div');
+            card.className = 'source-card doodstream-source-card';
+            if (item.lastSource === 'doodstream') card.classList.add('last-used');
+            card.innerHTML = `
+                <span class="doodstream-source-label"><i class="fas fa-play-circle"></i><span>Source 2 · DoodStream</span></span>
+            `;
+            card.addEventListener('click', () => playDoodstreamFile(file));
+            grid.appendChild(card);
+        });
+    } catch (error) {
+        if (requestId !== doodstreamRequestId) return;
+        console.error('DoodStream:', error);
+        grid.innerHTML = '<div class="sources-empty-msg">Could not load DoodStream files. Check the Worker connection.</div>';
+        badge.textContent = 'Unavailable';
+    }
+}
+
+function playDoodstreamFile(file) {
+    if (!currentItem || !file?.file_code) return;
+
+    activePlaybackMode = 'doodstream';
+    activeEmbeddedSource = null;
+    pendingPlayback = null;
+    openPlaybackLayer();
+    playerWrap.style.display = 'block';
+    nowPlayingLabel.textContent = currentItem.title || currentItem.name || 'Now Playing';
+    activeSourceName.textContent = 'Source 2 · DoodStream';
+    if (activeQuality) activeQuality.textContent = '';
+
+    currentItem.lastSource = 'doodstream';
+    saveContinue(currentItem, 'doodstream');
+
+    const embedUrl = `https://doodstream.com/e/${encodeURIComponent(file.file_code)}`;
+    playerIframeWrap.innerHTML = `
+        <iframe
+            id="active-player-iframe"
+            src="${embedUrl}"
+            title="DoodStream player"
+            allow="autoplay; fullscreen; picture-in-picture"
+            allowfullscreen
+            referrerpolicy="no-referrer"
+            scrolling="no"
+            frameborder="0">
+        </iframe>`;
+
+    playerWrap.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    startProgressTracking();
+    notify('Loading DoodStream player', 'info');
 }
 
 function playStreamtapeFile(file) {
@@ -2136,6 +2289,7 @@ async function loadEpisode(showId, imdb, season, episode, savedSource = null, au
             runtimeMin: ep.runtime || show.episode_run_time?.[0] || null
         };
         renderStreamtapeSources();
+        renderDoodstreamSources();
 
         currentEpLabel.textContent = `S${season} • E${episode} • ${ep.name || ''}`;
         if (playbackTitleLabel) playbackTitleLabel.textContent = `${show.name || 'Series'} · S${season} E${episode}`;
