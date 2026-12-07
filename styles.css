@@ -4704,3 +4704,16 @@ html { overflow-x: hidden; }
   background: #07080c !important;
   z-index: 2147483647 !important;
 }
+
+
+/* Keep provider labels distinct and hide the repeated DoodStream section heading. */
+#doodstream-sources-section > .sources-header,
+#doodstream-sources-section > .sources-subtext { display: none !important; }
+#streamtape-sources-grid .streamtape-source-card {
+  width: 100%;
+  color: var(--text);
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  cursor: pointer;
+}
