@@ -4901,3 +4901,35 @@ html { overflow-x: hidden; }
     gap: 9px;
   }
 }
+
+
+/* Explicit CineHub fullscreen control, including a fallback for embedded providers. */
+.playback-fullscreen-btn {
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(255,255,255,.14);
+  border-radius: 10px;
+  background: rgba(255,255,255,.055);
+  color: #f4f4f6;
+  cursor: pointer;
+  font-size: 15px;
+}
+.playback-fullscreen-btn:hover {
+  border-color: rgba(237,41,72,.6);
+  background: rgba(237,41,72,.12);
+}
+.playback-layer:fullscreen {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  max-width: none !important;
+  max-height: none !important;
+  overflow: auto !important;
+  background: #07080c !important;
+  z-index: 2147483647 !important;
+}
