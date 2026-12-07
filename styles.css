@@ -4605,86 +4605,70 @@ html { overflow-x: hidden; }
   font-size: 15px;
 }
 
-/* DoodStream cards: centered file details with clearly separated actions. */
+/* Minimal DoodStream source cards with compact, balanced action buttons. */
 #doodstream-sources-grid .doodstream-source-card {
   min-width: 0;
-  min-height: 156px;
+  min-height: 116px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: space-between;
-  gap: 13px;
-  padding: 17px 15px 14px;
+  justify-content: center;
+  gap: 17px;
+  padding: 17px 14px;
   overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface2);
   text-align: center;
-  cursor: default;
 }
-#doodstream-sources-grid .doodstream-source-card:hover {
-  transform: translateY(-2px);
+#doodstream-sources-grid .doodstream-source-card.last-used {
+  border-color: rgba(212,168,67,.5);
+  background: var(--gold-soft);
 }
 #doodstream-sources-grid .doodstream-source-label {
   width: 100%;
-  min-width: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 9px;
   color: var(--text);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.35;
   font-weight: 700;
-  white-space: normal;
 }
 #doodstream-sources-grid .doodstream-source-label i {
-  flex: 0 0 auto;
   color: var(--accent);
-  font-size: 15px;
-}
-#doodstream-sources-grid .doodstream-file-title {
-  width: 100%;
-  min-width: 0;
-  min-height: 34px;
-  margin: 0;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-  color: var(--text-dim);
-  font-size: 11px;
-  line-height: 1.5;
-  font-weight: 500;
-  text-align: center;
+  font-size: 16px;
 }
 #doodstream-sources-grid .doodstream-card-actions {
   width: 100%;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
 }
 #doodstream-sources-grid .doodstream-watch-btn,
 #doodstream-sources-grid .doodstream-download-btn {
-  min-width: 0;
-  min-height: 38px;
+  min-width: 104px;
+  min-height: 36px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 7px;
-  padding: 8px 9px;
-  border: 1px solid rgba(255,255,255,.12);
+  padding: 7px 13px;
+  border: 1px solid rgba(255,255,255,.13);
   border-radius: 8px;
-  font: 650 11px 'DM Sans', sans-serif;
+  font: 650 11px 'DM Sans',sans-serif;
   line-height: 1.2;
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
-  transition: background .18s ease, border-color .18s ease, transform .18s ease;
+  transition: background .18s ease,border-color .18s ease,transform .18s ease;
 }
 #doodstream-sources-grid .doodstream-watch-btn {
   color: #fff;
-  border-color: rgba(237,41,72,.45);
-  background: rgba(237,41,72,.14);
+  border-color: rgba(237,41,72,.5);
+  background: rgba(237,41,72,.16);
 }
 #doodstream-sources-grid .doodstream-download-btn {
   color: var(--text);
@@ -4692,292 +4676,25 @@ html { overflow-x: hidden; }
 }
 #doodstream-sources-grid .doodstream-watch-btn:hover,
 #doodstream-sources-grid .doodstream-download-btn:hover {
-  transform: translateY(-1px);
   border-color: var(--accent);
   background: rgba(237,41,72,.2);
 }
-#doodstream-sources-grid .doodstream-card-actions i {
-  font-size: 11px;
-}
-@media (max-width: 600px) {
+#doodstream-sources-grid .doodstream-card-actions i { font-size: 11px; }
+@media(max-width:600px) {
   #doodstream-sources-grid .doodstream-source-card {
-    min-height: 164px;
-    padding: 15px 11px 12px;
-    gap: 12px;
+    min-height: 108px;
+    padding: 14px 8px;
+    gap: 13px;
   }
-  #doodstream-sources-grid .doodstream-card-actions {
-    gap: 6px;
-  }
+  #doodstream-sources-grid .doodstream-card-actions { gap: 7px; }
   #doodstream-sources-grid .doodstream-watch-btn,
   #doodstream-sources-grid .doodstream-download-btn {
-    min-height: 40px;
-    padding: 8px 6px;
+    min-width: 0;
+    min-height: 34px;
+    padding: 7px 9px;
     font-size: 10px;
   }
 }
-
-/* Streamtape native player and track controls */
-.cinehub-native-player{width:100%;background:#000;color:#f5f5f5}
-.cinehub-native-player video{display:block;width:100%;aspect-ratio:16/9;max-height:min(68vh,720px);background:#000;object-fit:contain}
-.streamtape-track-bar{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:12px 14px;background:#111217;border-top:1px solid rgba(255,255,255,.1)}
-.streamtape-track-bar label{display:flex;align-items:center;gap:7px;color:#bfc0c8;font-size:12px}
-.streamtape-track-bar select{max-width:180px;padding:8px 28px 8px 10px;border:1px solid rgba(255,255,255,.16);border-radius:7px;background:#202127;color:#fff;font:inherit}
-.streamtape-track-bar select:disabled{opacity:.6}
-.streamtape-subtitle-upload{position:relative;padding:8px 11px;border:1px solid rgba(255,255,255,.16);border-radius:7px;color:#fff!important;cursor:pointer}
-.streamtape-subtitle-upload input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
-.streamtape-track-status{margin:0;padding:0 14px 12px;background:#111217;color:#8f929d;font-size:11px}
-.streamtape-loading,.streamtape-fallback{min-height:280px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:28px;text-align:center;background:#08090c;color:#fff}
-.streamtape-loading small,.streamtape-fallback p{color:#a4a6af;font-size:13px}
-.streamtape-spinner{width:28px;height:28px;border:3px solid rgba(255,255,255,.16);border-top-color:var(--accent);border-radius:50%;animation:streamtape-spin .8s linear infinite}
-@keyframes streamtape-spin{to{transform:rotate(360deg)}}
-.streamtape-fallback-btn{padding:11px 17px;border:0;border-radius:8px;background:var(--accent);color:#fff;font-weight:700;cursor:pointer}
-@media(max-width:600px){.streamtape-track-bar{align-items:stretch}.streamtape-track-bar label{flex:1 1 100%;justify-content:space-between}.streamtape-track-bar select{flex:1;max-width:none}.cinehub-native-player video{max-height:56vh}}
-
-
-/* Final player sizing: keep embedded players at a centered 16:9 frame. */
-.playback-layer #player-wrap {
-  width: min(100%, 1180px) !important;
-  margin-left: auto !important;
-  margin-right: auto !important;
-}
-.playback-layer #player-iframe-wrap {
-  width: 100% !important;
-  height: auto !important;
-  min-height: 0 !important;
-  max-height: none !important;
-  aspect-ratio: 16 / 9 !important;
-  margin: 0 auto !important;
-  overflow: hidden !important;
-  background: #000;
-}
-.playback-layer #player-iframe-wrap iframe,
-.playback-layer #player-iframe-wrap .player-iframe-wrap,
-.playback-layer #player-iframe-wrap .player-iframe-wrap iframe {
-  display: block !important;
-  width: 100% !important;
-  height: 100% !important;
-  min-height: 0 !important;
-  max-height: none !important;
-  aspect-ratio: auto !important;
-  border: 0;
-}
-@media (max-width: 700px) {
-  .playback-layer #player-wrap {
-    width: 100% !important;
-  }
-  .playback-layer #player-iframe-wrap {
-    max-height: none !important;
-  }
-}
-
-
-/* Streamtape embed sizing fix.
-   The embed is nested inside an extra .player-iframe-wrap element,
-   so size that element as well as the iframe itself. */
-.playback-layer #player-wrap {
-  width: min(100%, 1180px) !important;
-  margin-inline: auto !important;
-}
-.playback-layer #player-iframe-wrap {
-  position: relative !important;
-  display: block !important;
-  width: 100% !important;
-  height: auto !important;
-  min-height: 0 !important;
-  max-height: none !important;
-  aspect-ratio: 16 / 9 !important;
-  overflow: hidden !important;
-  background: #000 !important;
-}
-.playback-layer #player-iframe-wrap > .player-iframe-wrap {
-  position: absolute !important;
-  inset: 0 !important;
-  display: block !important;
-  width: 100% !important;
-  height: 100% !important;
-  min-height: 0 !important;
-  max-height: none !important;
-  margin: 0 !important;
-  padding: 0 !important;
-  aspect-ratio: auto !important;
-}
-.playback-layer #player-iframe-wrap iframe,
-.playback-layer #player-iframe-wrap > .player-iframe-wrap > iframe {
-  position: absolute !important;
-  inset: 0 !important;
-  display: block !important;
-  width: 100% !important;
-  height: 100% !important;
-  min-height: 0 !important;
-  max-height: none !important;
-  margin: 0 !important;
-  padding: 0 !important;
-  border: 0 !important;
-  aspect-ratio: auto !important;
-}
-@media (max-width: 700px) {
-  .playback-layer #player-wrap { width: 100% !important; }
-}
-
-
-/* Larger CineHub playback stage for desktop and laptop screens. */
-.playback-layer #player-wrap {
-  width: 100% !important;
-  max-width: 1500px !important;
-  margin: 0 auto !important;
-}
-.playback-layer #player-wrap .player-iframe-wrap-outer {
-  width: 100% !important;
-  display: flex !important;
-  justify-content: center !important;
-  align-items: flex-start !important;
-}
-.playback-layer #player-wrap #player-iframe-wrap {
-  position: relative !important;
-  flex: 0 1 auto !important;
-  width: min(100%, 1500px, calc(85vh * 16 / 9)) !important;
-  height: auto !important;
-  min-height: 0 !important;
-  max-height: none !important;
-  aspect-ratio: 16 / 9 !important;
-  overflow: hidden !important;
-  background: #000 !important;
-}
-.playback-layer #player-wrap #player-iframe-wrap > .player-iframe-wrap,
-.playback-layer #player-wrap #player-iframe-wrap iframe,
-.playback-layer #player-wrap #player-iframe-wrap > .player-iframe-wrap > iframe {
-  position: absolute !important;
-  inset: 0 !important;
-  display: block !important;
-  width: 100% !important;
-  height: 100% !important;
-  min-height: 0 !important;
-  max-height: none !important;
-  margin: 0 !important;
-  border: 0 !important;
-}
-@media (max-width: 700px) {
-  .playback-layer #player-wrap { max-width: 100% !important; }
-  .playback-layer #player-wrap #player-iframe-wrap {
-    width: 100% !important;
-    max-width: calc(88vh * 16 / 9) !important;
-  }
-}
-
-
-/* Video.js skin for CineHub Streamtape direct playback. */
-.cinehub-native-player .video-js {
-  width: 100% !important;
-  aspect-ratio: 16 / 9;
-  height: auto !important;
-  max-height: 85vh;
-  background: #000;
-  font-family: inherit;
-}
-.cinehub-native-player .video-js .vjs-tech {
-  object-fit: contain;
-}
-.cinehub-native-player .video-js .vjs-control-bar {
-  display: flex !important;
-  visibility: visible !important;
-  opacity: 1 !important;
-  background: linear-gradient(transparent, rgba(0,0,0,.9));
-}
-.cinehub-native-player .video-js .vjs-big-play-button {
-  border: 2px solid rgba(255,255,255,.9);
-  border-radius: 50%;
-  width: 2.4em;
-  height: 2.4em;
-  line-height: 2.2em;
-  margin: 0;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%,-50%);
-}
-@media(max-width:700px) {
-  .cinehub-native-player .video-js { max-height: 65vh; }
-}
-
-
-/* Movi Player stage for MKV, HEVC, multi-audio and embedded subtitles. */
-.cinehub-movi-shell {
-  width: 100%;
-  min-height: 360px;
-  background: #000;
-}
-.cinehub-movi-player {
-  display: block;
-  width: 100%;
-  height: min(82vh, 900px);
-  min-height: 360px;
-  max-height: 900px;
-  background: #000;
-  color: #fff;
-}
-.cinehub-movi-status {
-  min-height: 34px;
-  padding: 9px 13px;
-  background: #111217;
-  color: #b8bac4;
-  font-size: 12px;
-}
-.cinehub-movi-loading,
-.cinehub-movi-error {
-  min-height: 360px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 13px;
-  padding: 28px;
-  text-align: center;
-  background: #08090c;
-  color: #fff;
-}
-.cinehub-movi-error span,
-.cinehub-movi-error small {
-  max-width: 680px;
-  color: #b5b7c0;
-  line-height: 1.6;
-}
-@media (max-width: 700px) {
-  .cinehub-movi-shell,
-  .cinehub-movi-loading,
-  .cinehub-movi-error { min-height: 240px; }
-  .cinehub-movi-player {
-    height: 62vh;
-    min-height: 240px;
-  }
-}
-
-
-/* Keep personal cloud sources independently visible on desktop and mobile.
-   They are mounted beside the embedded source section by script.js. */
-#streamtape-sources-section,
-#doodstream-sources-section {
-  display: block !important;
-  width: 100%;
-  min-width: 0;
-}
-#streamtape-sources-section[hidden],
-#doodstream-sources-section[hidden] {
-  display: none !important;
-}
-#streamtape-sources-section .sources-grid,
-#doodstream-sources-section .sources-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
-  gap: 12px;
-}
-@media (max-width: 600px) {
-  #streamtape-sources-section .sources-grid,
-  #doodstream-sources-section .sources-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 9px;
-  }
-}
-
-
 /* Explicit CineHub fullscreen control, including a fallback for embedded providers. */
 .playback-fullscreen-btn {
   flex: 0 0 40px;
