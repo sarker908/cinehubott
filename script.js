@@ -1708,14 +1708,37 @@ async function renderDoodstreamSources() {
         badge.textContent = `${matches.length} match${matches.length === 1 ? '' : 'es'}`;
         grid.innerHTML = '';
         matches.forEach(file => {
-            const card = document.createElement('div');
+            const card = document.createElement('article');
             card.className = 'source-card doodstream-source-card';
             if (item.lastSource === 'doodstream') card.classList.add('last-used');
-            card.innerHTML = `
-                <span class="doodstream-source-label"><i class="fas fa-play-circle"></i><span>Source 2 · DoodStream</span></span>
-                <small class="doodstream-file-title">${escHtml(file.title || 'Uploaded video')}</small>
-            `;
-            card.addEventListener('click', () => playDoodstreamFile(file));
+
+            const title = document.createElement('div');
+            title.className = 'doodstream-file-title';
+            title.textContent = file.title || 'Uploaded video';
+
+            const sourceLabel = document.createElement('div');
+            sourceLabel.className = 'doodstream-source-label';
+            sourceLabel.innerHTML = '<i class="fas fa-play-circle" aria-hidden="true"></i><span>Source 2 · DoodStream</span>';
+
+            const actions = document.createElement('div');
+            actions.className = 'doodstream-card-actions';
+
+            const watchButton = document.createElement('button');
+            watchButton.type = 'button';
+            watchButton.className = 'doodstream-watch-btn';
+            watchButton.innerHTML = '<i class="fas fa-play" aria-hidden="true"></i><span>Watch</span>';
+            watchButton.addEventListener('click', () => playDoodstreamFile(file));
+
+            const downloadLink = document.createElement('a');
+            downloadLink.className = 'doodstream-download-btn';
+            downloadLink.href = `https://dood.to/d/${encodeURIComponent(file.file_code)}`;
+            downloadLink.target = '_blank';
+            downloadLink.rel = 'noopener noreferrer';
+            downloadLink.setAttribute('aria-label', `Download ${file.title || 'video'} from DoodStream`);
+            downloadLink.innerHTML = '<i class="fas fa-download" aria-hidden="true"></i><span>Download</span>';
+
+            actions.append(watchButton, downloadLink);
+            card.append(sourceLabel, title, actions);
             grid.appendChild(card);
         });
     } catch (error) {
