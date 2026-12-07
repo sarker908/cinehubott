@@ -1707,6 +1707,7 @@ async function renderDoodstreamSources() {
             if (item.lastSource === 'doodstream') card.classList.add('last-used');
             card.innerHTML = `
                 <span class="doodstream-source-label"><i class="fas fa-play-circle"></i><span>Source 2 · DoodStream</span></span>
+                <small class="doodstream-file-title">${escHtml(file.title || 'Uploaded video')}</small>
             `;
             card.addEventListener('click', () => playDoodstreamFile(file));
             grid.appendChild(card);
