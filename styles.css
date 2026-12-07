@@ -4629,6 +4629,18 @@ html { overflow-x: hidden; }
   font-size: 15px;
 }
 
+#doodstream-sources-grid .doodstream-file-title {
+  display: block;
+  max-width: 100%;
+  margin-top: 5px;
+  overflow: hidden;
+  color: var(--text-dim);
+  font-size: 10px;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* Streamtape native player and track controls */
 .cinehub-native-player{width:100%;background:#000;color:#f5f5f5}
 .cinehub-native-player video{display:block;width:100%;aspect-ratio:16/9;max-height:min(68vh,720px);background:#000;object-fit:contain}
