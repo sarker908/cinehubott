@@ -1692,7 +1692,9 @@ async function renderDoodstreamSources() {
         if (requestId !== doodstreamRequestId || !currentItem || currentItem.id !== item.id ||
             currentItem.season !== item.season || currentItem.episode !== item.episode) return;
 
-        const matches = files.filter(file => file?.file_code && doodstreamFileMatchesItem(file, item));
+        const matches = files.filter(file => file?.file_code &&
+            file.canplay !== 0 && file.canplay !== '0' &&
+            doodstreamFileMatchesItem(file, item));
         if (!matches.length) {
             grid.innerHTML = '<div class="sources-empty-msg">No matching DoodStream file found for this title.</div>';
             badge.textContent = '0 matches';
@@ -1735,7 +1737,7 @@ function playDoodstreamFile(file) {
     currentItem.lastSource = 'doodstream';
     saveContinue(currentItem, 'doodstream');
 
-    const embedUrl = `https://doodstream.com/e/${encodeURIComponent(file.file_code)}`;
+    const embedUrl = `https://dood.to/e/${encodeURIComponent(file.file_code)}`;
     playerIframeWrap.innerHTML = `
         <iframe
             id="active-player-iframe"
