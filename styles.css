@@ -4605,19 +4605,19 @@ html { overflow-x: hidden; }
   font-size: 15px;
 }
 
-/* Minimal DoodStream source cards with compact, balanced action buttons. */
+/* Compact inline DoodStream source row: Doodstream [watch] [download]. */
 #doodstream-sources-grid .doodstream-source-card {
   min-width: 0;
-  min-height: 116px;
+  min-height: 58px;
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
   justify-content: center;
-  gap: 17px;
-  padding: 17px 14px;
-  overflow: hidden;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 12px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 10px;
   background: var(--surface2);
   text-align: center;
 }
@@ -4626,44 +4626,39 @@ html { overflow-x: hidden; }
   background: var(--gold-soft);
 }
 #doodstream-sources-grid .doodstream-source-label {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 9px;
-  color: var(--text);
-  font-size: 13px;
-  line-height: 1.35;
-  font-weight: 700;
-}
-#doodstream-sources-grid .doodstream-source-label i {
-  color: var(--accent);
-  font-size: 16px;
-}
-#doodstream-sources-grid .doodstream-card-actions {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-}
-#doodstream-sources-grid .doodstream-watch-btn,
-#doodstream-sources-grid .doodstream-download-btn {
-  min-width: 104px;
-  min-height: 36px;
+  width: auto;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  padding: 7px 13px;
-  border: 1px solid rgba(255,255,255,.13);
-  border-radius: 8px;
-  font: 650 11px 'DM Sans',sans-serif;
+  color: var(--text);
+  font-size: 13px;
   line-height: 1.2;
+  font-weight: 700;
+  white-space: nowrap;
+}
+#doodstream-sources-grid .doodstream-card-actions {
+  width: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+#doodstream-sources-grid .doodstream-watch-btn,
+#doodstream-sources-grid .doodstream-download-btn {
+  min-width: 0;
+  min-height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 9px;
+  border: 1px solid rgba(255,255,255,.14);
+  border-radius: 6px;
+  font: 650 10px 'DM Sans',sans-serif;
+  line-height: 1;
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
-  transition: background .18s ease,border-color .18s ease,transform .18s ease;
+  transition: background .18s ease,border-color .18s ease;
 }
 #doodstream-sources-grid .doodstream-watch-btn {
   color: #fff;
@@ -4678,22 +4673,6 @@ html { overflow-x: hidden; }
 #doodstream-sources-grid .doodstream-download-btn:hover {
   border-color: var(--accent);
   background: rgba(237,41,72,.2);
-}
-#doodstream-sources-grid .doodstream-card-actions i { font-size: 11px; }
-@media(max-width:600px) {
-  #doodstream-sources-grid .doodstream-source-card {
-    min-height: 108px;
-    padding: 14px 8px;
-    gap: 13px;
-  }
-  #doodstream-sources-grid .doodstream-card-actions { gap: 7px; }
-  #doodstream-sources-grid .doodstream-watch-btn,
-  #doodstream-sources-grid .doodstream-download-btn {
-    min-width: 0;
-    min-height: 34px;
-    padding: 7px 9px;
-    font-size: 10px;
-  }
 }
 /* Explicit CineHub fullscreen control, including a fallback for embedded providers. */
 .playback-fullscreen-btn {
