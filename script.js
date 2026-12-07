@@ -1747,8 +1747,10 @@ function playDoodstreamFile(file) {
             id="active-player-iframe"
             src="${embedUrl}"
             title="DoodStream player"
-            allow="autoplay; fullscreen; picture-in-picture"
-            allowfullscreen
+            allow="autoplay; fullscreen *; picture-in-picture"
+            allowfullscreen="true"
+            webkitallowfullscreen="true"
+            mozallowfullscreen="true"
             referrerpolicy="no-referrer"
             scrolling="no"
             frameborder="0">
@@ -3319,10 +3321,30 @@ window.stopStreaming = function() {
 
 };
 
-window.toggleFullscreen = function() {
+window.toggleFullscreen = async function() {
     const iframe = playerIframeWrap.querySelector('iframe');
-    if (!iframe) return;
-    (iframe.requestFullscreen || iframe.webkitRequestFullscreen || iframe.msRequestFullscreen)?.call(iframe);
+    const target = iframe || playerIframeWrap;
+    const request = target.requestFullscreen || target.webkitRequestFullscreen || target.msRequestFullscreen;
+    if (!request) {
+        notify('Fullscreen is not supported by this browser.', 'error');
+        return;
+    }
+    try {
+        await request.call(target);
+    } catch (error) {
+        console.warn('Iframe fullscreen request failed, trying the player container:', error);
+        const fallback = playerWrap.requestFullscreen || playerWrap.webkitRequestFullscreen || playerWrap.msRequestFullscreen;
+        if (fallback) {
+            try {
+                await fallback.call(playerWrap);
+            } catch (fallbackError) {
+                console.error('Fullscreen failed:', fallbackError);
+                notify('Fullscreen was blocked by the browser or streaming provider.', 'error');
+            }
+        } else {
+            notify('Fullscreen was blocked by the browser or streaming provider.', 'error');
+        }
+    }
 };
 
 // ── SECTION SWITCHING ─────────────────────────────────
