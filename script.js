@@ -1611,10 +1611,10 @@ let doodstreamRequestId = 0;
 
 function normalizeDoodstreamName(value) {
     return String(value || '').toLowerCase()
-        .replace(/\\.[a-z0-9]{2,5}$/i, '')
-        .replace(/[._\\-]+/g, ' ')
+        .replace(/\.[a-z0-9]{2,5}$/i, '')
+        .replace(/[._-]+/g, ' ')
         .replace(/[^a-z0-9 ]/g, ' ')
-        .replace(/\\s+/g, ' ').trim();
+        .replace(/\s+/g, ' ').trim();
 }
 
 async function getDoodstreamFiles(forceRefresh = false) {
@@ -1668,13 +1668,13 @@ function doodstreamFileMatchesItem(file, item) {
         const episode = Number(item.episode || 1);
         const patterns = [
             new RegExp('s0*' + season + '[ ._-]*e0*' + episode + '(?![0-9])', 'i'),
-            new RegExp('\\\\b' + season + 'x0*' + episode + '(?![0-9])', 'i')
+            new RegExp('\\b' + season + 'x0*' + episode + '(?![0-9])', 'i')
         ];
         return patterns.some(pattern => pattern.test(fileName));
     }
 
     const year = String((item.release_date || item.first_air_date || '').slice(0, 4));
-    return !year || !/\\b(19|20)\\d{2}\\b/.test(fileName) || fileName.includes(year);
+    return !year || !/\b(19|20)\\d{2}\\b/.test(fileName) || fileName.includes(year);
 }
 
 async function renderDoodstreamSources() {
