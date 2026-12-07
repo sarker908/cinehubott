@@ -1586,14 +1586,33 @@ async function renderStreamtapeSources() {
         badge.textContent = `${matches.length} match${matches.length === 1 ? '' : 'es'}`;
         grid.innerHTML = '';
         matches.forEach(file => {
-            const card = document.createElement('div');
-            card.className = 'source-card';
-            if (item.lastSource === 'streamtape') card.classList.add('last-used');
-            card.classList.add('streamtape-source-card');
-            card.innerHTML = `
-                <span class="streamtape-source-label"><i class="fas fa-play-circle"></i><span>Source 1 · Streamtape</span></span>
-            `;
-            card.addEventListener('click', () => playStreamtapeFile(file));
+            const card = document.createElement('article');
+            card.className = 'doodstream-source-card';
+            if (item.lastSource === 'doodstream') card.classList.add('last-used');
+
+            const sourceLabel = document.createElement('div');
+            sourceLabel.className = 'doodstream-source-label';
+            sourceLabel.innerHTML = '<i class="fas fa-play-circle" aria-hidden="true"></i><span>DoodStream</span>';
+
+            const actions = document.createElement('div');
+            actions.className = 'doodstream-card-actions';
+
+            const watchButton = document.createElement('button');
+            watchButton.type = 'button';
+            watchButton.className = 'doodstream-watch-btn';
+            watchButton.innerHTML = '<i class="fas fa-play" aria-hidden="true"></i><span>Watch</span>';
+            watchButton.addEventListener('click', () => playDoodstreamFile(file));
+
+            const downloadLink = document.createElement('a');
+            downloadLink.className = 'doodstream-download-btn';
+            downloadLink.href = `https://dood.to/d/${encodeURIComponent(file.file_code)}`;
+            downloadLink.target = '_blank';
+            downloadLink.rel = 'noopener noreferrer';
+            downloadLink.setAttribute('aria-label', 'Download from DoodStream');
+            downloadLink.innerHTML = '<i class="fas fa-download" aria-hidden="true"></i><span>Download</span>';
+
+            actions.append(watchButton, downloadLink);
+            card.append(sourceLabel, actions);
             grid.appendChild(card);
         });
     } catch (error) {
