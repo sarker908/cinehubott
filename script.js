@@ -1600,7 +1600,7 @@ async function renderStreamtapeSources() {
             const watchButton = document.createElement('button');
             watchButton.type = 'button';
             watchButton.className = 'doodstream-watch-btn';
-            watchButton.innerHTML = '<i class="fas fa-play" aria-hidden="true"></i><span>Watch</span>';
+            watchButton.innerHTML = '<span>watch</span>';
             watchButton.addEventListener('click', () => playDoodstreamFile(file));
 
             const downloadLink = document.createElement('a');
@@ -1609,7 +1609,7 @@ async function renderStreamtapeSources() {
             downloadLink.target = '_blank';
             downloadLink.rel = 'noopener noreferrer';
             downloadLink.setAttribute('aria-label', 'Download from DoodStream');
-            downloadLink.innerHTML = '<i class="fas fa-download" aria-hidden="true"></i><span>Download</span>';
+            downloadLink.innerHTML = '<span>download</span>';
 
             actions.append(watchButton, downloadLink);
             card.append(sourceLabel, actions);
@@ -1731,13 +1731,9 @@ async function renderDoodstreamSources() {
             card.className = 'source-card doodstream-source-card';
             if (item.lastSource === 'doodstream') card.classList.add('last-used');
 
-            const title = document.createElement('div');
-            title.className = 'doodstream-file-title';
-            title.textContent = file.title || 'Uploaded video';
-
             const sourceLabel = document.createElement('div');
             sourceLabel.className = 'doodstream-source-label';
-            sourceLabel.innerHTML = '<i class="fas fa-play-circle" aria-hidden="true"></i><span>Source 2 · DoodStream</span>';
+            sourceLabel.innerHTML = '<span>Doodstream</span>';
 
             const actions = document.createElement('div');
             actions.className = 'doodstream-card-actions';
@@ -1757,7 +1753,7 @@ async function renderDoodstreamSources() {
             downloadLink.innerHTML = '<i class="fas fa-download" aria-hidden="true"></i><span>Download</span>';
 
             actions.append(watchButton, downloadLink);
-            card.append(sourceLabel, title, actions);
+            card.append(sourceLabel, actions);
             grid.appendChild(card);
         });
     } catch (error) {
