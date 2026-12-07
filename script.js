@@ -1674,7 +1674,7 @@ function doodstreamFileMatchesItem(file, item) {
     }
 
     const year = String((item.release_date || item.first_air_date || '').slice(0, 4));
-    return !year || !/\b(19|20)\\d{2}\\b/.test(fileName) || fileName.includes(year);
+    return !year || !/\b(19|20)\d{2}\b/.test(fileName) || fileName.includes(year);
 }
 
 async function renderDoodstreamSources() {
