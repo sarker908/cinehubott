@@ -4874,3 +4874,30 @@ html { overflow-x: hidden; }
     min-height: 240px;
   }
 }
+
+
+/* Keep personal cloud sources independently visible on desktop and mobile.
+   They are mounted beside the embedded source section by script.js. */
+#streamtape-sources-section,
+#doodstream-sources-section {
+  display: block !important;
+  width: 100%;
+  min-width: 0;
+}
+#streamtape-sources-section[hidden],
+#doodstream-sources-section[hidden] {
+  display: none !important;
+}
+#streamtape-sources-section .sources-grid,
+#doodstream-sources-section .sources-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+  gap: 12px;
+}
+@media (max-width: 600px) {
+  #streamtape-sources-section .sources-grid,
+  #doodstream-sources-section .sources-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+}
