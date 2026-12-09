@@ -368,7 +368,7 @@ async function api(endpoint, params = {}) {
     return r.json();
 }
 
-// Find other movies that share TMDB keywords with the current movie.
+// Find movies with the strongest overlap in TMDB keywords.
 async function loadMovieKeywordMatches(movieId, requestId) {
     const section = streamingInfo.querySelector('[data-keyword-recommendations-section]');
     const labels = section?.querySelector('[data-keyword-labels]');
@@ -378,23 +378,24 @@ async function loadMovieKeywordMatches(movieId, requestId) {
     try {
         const keywordData = await api(`movie/${movieId}/keywords`);
         if (requestId !== activeDetailRequest || currentItem?.id != movieId) return;
+
         const keywords = keywordData.keywords || keywordData.results || [];
-        if (!keywords.length) {
-            labels.textContent = 'TMDB has no keywords for this movie.';
+        const sourceKeywords = new Map(
+            keywords
+                .filter(keyword => Number.isFinite(Number(keyword.id)) && keyword.name)
+                .map(keyword => [Number(keyword.id), keyword.name])
+        );
+        const keywordIds = [...sourceKeywords.keys()];
+
+        if (!keywordIds.length) {
             section.remove();
             return;
         }
 
-        const keywordIds = keywords.map(keyword => Number(keyword.id)).filter(Number.isFinite);
-        const keywordNames = keywords.map(keyword => keyword.name).filter(Boolean);
-        labels.textContent = 'Matching keywords: ' + keywordNames.slice(0, 8).join(' · ');
+        labels.textContent = 'Matching keywords: ' + [...sourceKeywords.values()].slice(0, 8).join(' · ');
 
-        if (!keywordIds.length) {
-            list.innerHTML = '<p class="movie-muted">No keyword matches are available.</p>';
-            return;
-        }
-
-        // TMDB uses "|" for OR matching, so a result can share any keyword.
+        // TMDB's pipe separator means OR. Use it only to gather candidates,
+        // then verify each candidate's actual keyword list before displaying it.
         const matches = await api('discover/movie', {
             with_keywords: keywordIds.join('|'),
             sort_by: 'popularity.desc',
@@ -403,18 +404,51 @@ async function loadMovieKeywordMatches(movieId, requestId) {
         });
         if (requestId !== activeDetailRequest || currentItem?.id != movieId) return;
 
-        const results = (matches.results || [])
-            .filter(item => item.id !== Number(movieId) && item.poster_path)
+        const candidates = (matches.results || [])
+            .filter(item => Number(item.id) !== Number(movieId) && item.poster_path);
+
+        const minimumShared = keywordIds.length === 1
+            ? 1
+            : (keywordIds.length > 10 ? 3 : 2);
+
+        const scored = await Promise.all(candidates.map(async item => {
+            try {
+                const data = await api(`movie/${item.id}/keywords`);
+                const candidateKeywords = data.keywords || data.results || [];
+                const shared = candidateKeywords
+                    .map(keyword => Number(keyword.id))
+                    .filter(id => sourceKeywords.has(id));
+                const uniqueShared = [...new Set(shared)];
+                return {
+                    ...item,
+                    sharedCount: uniqueShared.length,
+                    sharedRatio: uniqueShared.length / keywordIds.length
+                };
+            } catch {
+                return null;
+            }
+        }));
+
+        if (requestId !== activeDetailRequest || currentItem?.id != movieId) return;
+
+        const results = scored
+            .filter(item => item && item.sharedCount >= minimumShared)
+            .sort((a, b) =>
+                b.sharedCount - a.sharedCount ||
+                b.sharedRatio - a.sharedRatio ||
+                (b.vote_count || 0) - (a.vote_count || 0) ||
+                (b.popularity || 0) - (a.popularity || 0)
+            )
             .slice(0, 16);
 
         if (!results.length) {
-            list.innerHTML = '<p class="movie-muted">No movies with matching keywords were found.</p>';
+            list.innerHTML = '<p class="movie-muted">No strongly matching movies were found.</p>';
             return;
         }
 
         list.innerHTML = results.map(item => `
             <button class="movie-related-card" type="button" data-related-movie="${Number(item.id)}" title="Open ${escHtml(item.title || 'movie')}">
-                <img src="${item.poster_path ? IMG + 'w342' + item.poster_path : PLACEHOLDER}" alt="${escHtml(item.title || 'Movie poster')}" loading="lazy" onerror="this.src='${PLACEHOLDER}'">
+                <img src="${IMG + 'w342' + item.poster_path}" alt="${escHtml(item.title || 'Movie poster')}" loading="lazy" onerror="this.src='${PLACEHOLDER}'">
                 <span>${escHtml(item.title || 'Untitled')}</span>
             </button>`).join('');
     } catch (error) {
