@@ -4581,6 +4581,37 @@ html { overflow-x: hidden; }
 }
 
  
+/* Desktop playback sizing: use the available screen area without cropping.
+   The 16:9 video width is capped by both viewport width and viewport height. */
+@media (min-width: 801px) {
+  .playback-layer {
+    padding: 18px clamp(24px, 3vw, 48px);
+    gap: 12px;
+    align-items: stretch;
+  }
+
+  .playback-layer #player-wrap {
+    width: min(100%, calc((100dvh - 240px) * 16 / 9));
+    max-width: 1680px;
+    margin: 0 auto;
+    flex: 0 0 auto;
+  }
+
+  .playback-layer #player-iframe-wrap {
+    width: 100%;
+    height: auto;
+    max-height: none;
+    aspect-ratio: 16 / 9;
+  }
+
+  .playback-layer #player-iframe-wrap iframe,
+  .playback-layer #player-iframe-wrap .player-facade {
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+  }
+}
+
 /* Streamtape source button: compact label with balanced spacing. */
 #streamtape-sources-grid .streamtape-source-card {
   min-height: 58px;
