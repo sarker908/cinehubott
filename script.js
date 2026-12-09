@@ -76,11 +76,16 @@ const SOURCES = [
                 : `https://vidsrc.me/embed/tv?imdb=${imdb}&season=${s}&episode=${e}`
     },
     {
-        name: '2Embed',
-        getUrl: (imdb, type, s, e) =>
-            type === 'movie'
-                ? `https://2embed.cc/embed/${imdb}`
-                : `https://2embed.cc/embedtv/${imdb}?s=${s}&e=${e}`
+        name: 'BingeAPI',
+        recommended: true,
+        getUrl: (_imdb, type, s, e, tmdbId) => {
+            const id = tmdbId || currentItem?.id;
+            if (!id) return '';
+            const base = type === 'movie'
+                ? `https://bingeapi.st/embed/movie/${id}`
+                : `https://bingeapi.st/embed/tv/${id}/${s || 1}/${e || 1}`;
+            return `${base}?theme=dark&color=e50914&autoplay=1`;
+        }
     },
     {
         name: 'VidNest',
