@@ -371,9 +371,8 @@ async function api(endpoint, params = {}) {
 // Find movies with the strongest overlap in TMDB keywords.
 async function loadMovieKeywordMatches(movieId, requestId) {
     const section = streamingInfo.querySelector('[data-keyword-recommendations-section]');
-    const labels = section?.querySelector('[data-keyword-labels]');
     const list = section?.querySelector('[data-keyword-movie-list]');
-    if (!section || !labels || !list) return;
+    if (!section || !list) return;
 
     try {
         const keywordData = await api(`movie/${movieId}/keywords`);
@@ -391,8 +390,6 @@ async function loadMovieKeywordMatches(movieId, requestId) {
             section.remove();
             return;
         }
-
-        labels.textContent = 'Matching keywords: ' + [...sourceKeywords.values()].slice(0, 8).join(' · ');
 
         // TMDB's pipe separator means OR. Use it only to gather candidates,
         // then verify each candidate's actual keyword list before displaying it.
@@ -446,16 +443,24 @@ async function loadMovieKeywordMatches(movieId, requestId) {
             return;
         }
 
-        list.innerHTML = results.map(item => `
-            <button class="movie-related-card" type="button" data-related-movie="${Number(item.id)}" title="Open ${escHtml(item.title || 'movie')}">
-                <img src="${IMG + 'w342' + item.poster_path}" alt="${escHtml(item.title || 'Movie poster')}" loading="lazy" onerror="this.src='${PLACEHOLDER}'">
-                <span>${escHtml(item.title || 'Untitled')}</span>
-            </button>`).join('');
+        list.innerHTML = results.map(item => {
+            const image = item.backdrop_path
+                ? IMG + 'w250_and_h141_face' + item.backdrop_path
+                : IMG + 'w342' + item.poster_path;
+            const percentage = Math.round((Number(item.vote_average) || 0) * 10);
+            return `
+                <button class="movie-keyword-row" type="button" data-related-movie="${Number(item.id)}" title="Open ${escHtml(item.title || 'movie')}">
+                    <img src="${image}" alt="${escHtml(item.title || 'Movie still')}" loading="lazy" onerror="this.src='${PLACEHOLDER}'">
+                    <span class="movie-keyword-row-info">
+                        <strong>${escHtml(item.title || 'Untitled')}</strong>
+                        <span>${percentage}%</span>
+                    </span>
+                </button>`;
+        }).join('');
     } catch (error) {
         if (requestId !== activeDetailRequest) return;
         console.warn('Could not load TMDB keyword matches:', error);
-        labels.textContent = 'Keyword recommendations could not be loaded.';
-        list.innerHTML = '';
+        list.innerHTML = '<p class="movie-muted">Keyword recommendations could not be loaded.</p>';
     }
 }
 
@@ -2518,9 +2523,8 @@ function buildMovieDetails(movie) {
             </section>
 
             <section class="movie-detail-section" data-keyword-recommendations-section>
-                <div class="movie-detail-section-heading"><h2>Movies with Shared Keywords</h2></div>
-                <p class="movie-muted" data-keyword-labels>Finding movies with matching keywords…</p>
-                <div class="movie-related-list" data-keyword-movie-list></div>
+                <div class="movie-detail-section-heading"><h2>If you liked ${escHtml(title)}, you might also like...</h2></div>
+                <div class="movie-keyword-list" data-keyword-movie-list></div>
             </section>
         </div>
     `;
