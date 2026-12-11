@@ -1382,8 +1382,8 @@ function getFsPlusCatalogInfo(file) {
     const match = folder.match(/^(.*?)(?:\s*\((18\d{2}|19\d{2}|20\d{2})\))?$/);
     const title = (match?.[1] || folder || file.title || 'Untitled').trim();
     const folderYear = match?.[2] || '';
-    const fallbackYear = Number(file.year);
-    const year = folderYear || (fallbackYear >= 1870 && fallbackYear <= new Date().getFullYear() + 1 ? String(fallbackYear) : '');
+    const pathYear = parts.slice(1, -1).reverse().find(part => /^(18\\d{2}|19\\d{2}|20\\d{2})$/.test(part)) || '';
+    const year = folderYear || pathYear;
     const filename = parts[parts.length - 1] || file.filename || '';
     const qualityMatch = filename.match(/(2160p|4k|1080p|720p|480p|360p)/i);
     const quality = qualityMatch ? qualityMatch[1].toUpperCase() : 'FILE';
@@ -1392,12 +1392,8 @@ function getFsPlusCatalogInfo(file) {
 }
 function fsPlusQualityRank(file) {
     const name = String(file.filename || file.path || '');
-    if (/2160p|4k/i.test(name)) return 5;
-    if (/1080p/i.test(name)) return 4;
-    if (/720p/i.test(name)) return 3;
-    if (/480p/i.test(name)) return 2;
-    if (/360p/i.test(name)) return 1;
-    return 0;
+    const quality = /2160p|4k/i.test(name) ? 5 : /1080p/i.test(name) ? 4 : /720p/i.test(name) ? 3 : /480p/i.test(name) ? 2 : /360p/i.test(name) ? 1 : 0;
+    return quality * 10 + (/\\.mp4$/i.test(name) ? 1 : 0);
 }
 async function loadFsPlusCatalog() {
     if (fsPlusToolbar) fsPlusToolbar.hidden = false;
