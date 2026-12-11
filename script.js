@@ -2501,28 +2501,29 @@ function playFsPlusFile(file, fallbackId) {
     });
 
     const toWebVtt = (raw, isVtt) => {
-        let text = raw.replace(/^\\uFEFF/, '').replace(/\\r\\n?/g, '\\n').trim();
-        if (isVtt) return text.startsWith('WEBVTT') ? text : 'WEBVTT\\n\\n' + text;
-        text = text.replace(/(\\d{2}:\\d{2}:\\d{2}),(\\d{3})/g, '$1.$2');
-        return 'WEBVTT\\n\\n' + text;
+        let text = raw.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').trim();
+        if (isVtt) return text.startsWith('WEBVTT') ? text : 'WEBVTT\n\n' + text;
+        text = text.replace(/(\d{2}:\d{2}:\d{2}),(\d{3})/g, '$1.$2');
+        return 'WEBVTT\n\n' + text;
     };
     const addSubtitleFiles = async files => {
-        const validFiles = Array.from(files || []).filter(file => /\\.(srt|vtt)$/i.test(file.name));
+        const validFiles = Array.from(files || []).filter(file => /\.(srt|vtt)$/i.test(file.name));
         if (!validFiles.length) {
             notify('Choose an .srt or .vtt subtitle file.', 'warning');
             return;
         }
         const existing = new Set(Array.from(subtitleSelect.options).map(option => option.textContent.toLowerCase()));
-        const mediaName = (file.url.split('/').pop() || '').split('?')[0].replace(/%20/g, ' ').toLowerCase();
+        const mediaName = decodeURIComponent((file.url.split('/').pop() || '').split('?')[0]).toLowerCase();
         const titleKey = (itemAtStart.title || itemAtStart.name || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
         let added = 0;
         for (const subtitleFile of validFiles) {
             if (existing.has(subtitleFile.name.toLowerCase())) continue;
             try {
                 const raw = await subtitleFile.text();
-                const vtt = toWebVtt(raw, /\\.vtt$/i.test(subtitleFile.name));
+                const vtt = toWebVtt(raw, /\.vtt$/i.test(subtitleFile.name));
                 const blobUrl = URL.createObjectURL(new Blob([vtt], {type:'text/vtt;charset=utf-8'}));
                 subtitleTrackUrls.push(blobUrl);
+                const trackIndex = video.querySelectorAll('track').length;
                 const track = document.createElement('track');
                 track.kind = 'subtitles';
                 track.label = subtitleFile.name;
@@ -2530,11 +2531,12 @@ function playFsPlusFile(file, fallbackId) {
                 track.src = blobUrl;
                 video.appendChild(track);
                 const option = document.createElement('option');
-                option.value = String(subtitleSelect.options.length);
+                option.value = String(trackIndex);
                 option.textContent = subtitleFile.name;
                 subtitleSelect.appendChild(option);
                 const subtitleKey = subtitleFile.name.toLowerCase().replace(/[^a-z0-9]+/g, '');
-                if (mediaName.includes(subtitleKey) || (titleKey && subtitleKey.includes(titleKey))) option.dataset.match = '1';
+                if ((subtitleKey.length > 4 && mediaName.includes(subtitleKey)) || (titleKey && subtitleKey.includes(titleKey))) option.dataset.match = '1';
+                existing.add(subtitleFile.name.toLowerCase());
                 added++;
             } catch (error) {
                 console.warn('Could not read subtitle file:', subtitleFile.name, error);
@@ -2543,9 +2545,10 @@ function playFsPlusFile(file, fallbackId) {
         if (added) {
             const options = Array.from(subtitleSelect.options);
             const best = options.findIndex(option => option.dataset.match === '1');
-            subtitleSelect.value = String(best > 0 ? best : subtitleSelect.options.length - 1);
+            const selected = best > 0 ? options[best] : options[options.length - 1];
+            subtitleSelect.value = selected.value;
             subtitleSelect.dispatchEvent(new Event('change'));
-            notify(`${added} subtitle file(s) loaded.`, 'success');
+            notify(\`${added} subtitle file(s) loaded.\`, 'success');
         } else {
             notify('No new subtitle files were loaded.', 'warning');
         }
