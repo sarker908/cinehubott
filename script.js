@@ -2444,6 +2444,7 @@ function playFsPlusFile(file, fallbackId) {
     const subtitleInput = playerIframeWrap.querySelector('.fsplus-subtitle-input');
     const subtitleFolderInput = playerIframeWrap.querySelector('.fsplus-subtitle-folder-input');
     const subtitleTrackUrls = [];
+    const localSubtitleTracks = [];
     let fallbackStarted = false;
 
     const syncPlayButton = () => {
@@ -2523,15 +2524,15 @@ function playFsPlusFile(file, fallbackId) {
                 const vtt = toWebVtt(raw, /\.vtt$/i.test(subtitleFile.name));
                 const blobUrl = URL.createObjectURL(new Blob([vtt], {type:'text/vtt;charset=utf-8'}));
                 subtitleTrackUrls.push(blobUrl);
-                const trackIndex = video.querySelectorAll('track').length;
                 const track = document.createElement('track');
                 track.kind = 'subtitles';
                 track.label = subtitleFile.name;
                 track.srclang = 'und';
                 track.src = blobUrl;
                 video.appendChild(track);
+                localSubtitleTracks.push(track.track);
                 const option = document.createElement('option');
-                option.value = String(trackIndex);
+                option.value = String(localSubtitleTracks.length - 1);
                 option.textContent = subtitleFile.name;
                 subtitleSelect.appendChild(option);
                 const subtitleKey = subtitleFile.name.toLowerCase().replace(/[^a-z0-9]+/g, '');
@@ -2556,8 +2557,8 @@ function playFsPlusFile(file, fallbackId) {
     subtitleSelect.addEventListener('change', () => {
         Array.from(video.textTracks).forEach(track => { track.mode = 'disabled'; });
         const selectedIndex = Number(subtitleSelect.value);
-        if (subtitleSelect.value !== '' && Number.isInteger(selectedIndex) && video.textTracks[selectedIndex]) {
-            video.textTracks[selectedIndex].mode = 'showing';
+        if (subtitleSelect.value !== '' && Number.isInteger(selectedIndex) && localSubtitleTracks[selectedIndex]) {
+            localSubtitleTracks[selectedIndex].mode = 'showing';
         }
     });
     subtitleInput.addEventListener('change', event => {
