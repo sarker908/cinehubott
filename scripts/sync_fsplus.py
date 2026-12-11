@@ -10,6 +10,7 @@ import json
 import re
 import sys
 import time
+import subprocess
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from html.parser import HTMLParser
 from urllib.parse import urljoin, urlsplit, unquote
@@ -23,6 +24,7 @@ VIDEO_EXTENSIONS = {".mp4", ".mkv", ".m4v", ".webm", ".avi", ".mov", ".ts"}
 MEDIA_ROOTS = {"movies", "shows", "tv-series", "tvshows", "series", "tv"}
 MAX_PAGES = 15000
 MAX_FILES = 60000
+PUBLISH_EVERY_FILES = 100
 WORKERS = 8
 TIMEOUT = 25
 USER_AGENT = "CineHub-FSPlus-Indexer/1.0 (+https://github.com/sarker908/cinehubott)"
@@ -103,6 +105,16 @@ def parse_episode(relative_parts, filename):
     episode_title = re.sub(r"(?i)\bS\d{1,2}[ ._-]*E\d{1,3}\b", "", episode_title).strip(" -_.")
     return {"show": show_name, "season": season, "episode": episode, "episodeTitle": episode_title}
 
+
+def unique(items, key):
+    seen, result = set(), []
+    for item in items:
+        marker = item[key]
+        if marker not in seen:
+            seen.add(marker)
+            result.append(item)
+    return result
+
 def main():
     start = time.time()
     root_final, root_links = fetch_directory(BASE)
@@ -123,6 +135,56 @@ def main():
     movie_files = []
     episode_files = []
     errors = []
+    last_published_count = 0
+
+    index_path = Path("data/fsplus.json")
+    try:
+        previous_manifest = json.loads(index_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        previous_manifest = {}
+    previous_movies = previous_manifest.get("movies", [])
+    previous_episodes = previous_manifest.get("episodes", [])
+
+    def publish_manifest(status, keep_previous=False):
+        movies = unique((previous_movies if keep_previous else []) + movie_files, "url")
+        episodes = unique((previous_episodes if keep_previous else []) + episode_files, "url")
+        manifest = {
+            "schemaVersion": 1,
+            "updatedAt": datetime.now(timezone.utc).isoformat(),
+            "scanStatus": status,
+            "source": BASE,
+            "stats": {
+                "directoriesScanned": len(visited),
+                "movieFiles": len(movies),
+                "episodeFiles": len(episodes),
+                "errors": len(errors),
+                "durationSeconds": round(time.time() - start, 1),
+            },
+            "scanProgress": {
+                "directoriesScanned": len(visited),
+                "newMovieFiles": len(unique(movie_files, "url")),
+                "newEpisodeFiles": len(unique(episode_files, "url")),
+            },
+            "movies": movies,
+            "episodes": episodes,
+            "scanErrors": errors[:100],
+        }
+        index_path.parent.mkdir(parents=True, exist_ok=True)
+        index_path.write_text(
+            json.dumps(manifest, ensure_ascii=False, separators=(",", ":")) + "\n",
+            encoding="utf-8",
+        )
+        subprocess.run(["git", "add", "data/fsplus.json"], check=True)
+        changed = subprocess.run(["git", "diff", "--cached", "--quiet"])
+        if changed.returncode == 0:
+            return
+        subprocess.run(["git", "config", "user.name", "github-actions[bot]"], check=True)
+        subprocess.run(
+            ["git", "config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com"],
+            check=True,
+        )
+        subprocess.run(["git", "commit", "-m", f"chore: publish FS Plus scan {status} batch"], check=True)
+        subprocess.run(["git", "push", "origin", "HEAD:main"], check=True)
 
     with ThreadPoolExecutor(max_workers=WORKERS) as pool:
         while queue and len(visited) < MAX_PAGES and len(movie_files) + len(episode_files) < MAX_FILES:
@@ -177,6 +239,11 @@ def main():
                 if item[0] not in visited and all(existing[0] != item[0] for existing in queue):
                     queue.append(item)
 
+            discovered_count = len(unique(movie_files, "url")) + len(unique(episode_files, "url"))
+            if discovered_count - last_published_count >= PUBLISH_EVERY_FILES:
+                publish_manifest("running", keep_previous=True)
+                last_published_count = discovered_count
+
     if not movie_files and not episode_files:
         raise RuntimeError("FS Plus scan returned no media files; preserving the previous index")
     if queue or len(visited) >= MAX_PAGES:
@@ -184,33 +251,8 @@ def main():
     if len(visited) and len(errors) / len(visited) > 0.15:
         raise RuntimeError("Too many FS Plus directory errors; preserving the previous index")
 
-    def unique(items, key):
-        seen, result = set(), []
-        for item in items:
-            marker = item[key]
-            if marker not in seen:
-                seen.add(marker)
-                result.append(item)
-        return result
-
-    manifest = {
-        "schemaVersion": 1,
-        "updatedAt": datetime.now(timezone.utc).isoformat(),
-        "source": BASE,
-        "stats": {
-            "directoriesScanned": len(visited),
-            "movieFiles": len(movie_files),
-            "episodeFiles": len(episode_files),
-            "errors": len(errors),
-            "durationSeconds": round(time.time() - start, 1),
-        },
-        "movies": unique(movie_files, "url"),
-        "episodes": unique(episode_files, "url"),
-        "scanErrors": errors[:100],
-    }
-    output = Path("data/fsplus.json")
-    output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(json.dumps(manifest, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
+    publish_manifest("completed", keep_previous=False)
+    manifest = json.loads(index_path.read_text(encoding="utf-8"))
     print(json.dumps(manifest["stats"], indent=2))
     if len(visited) >= MAX_PAGES:
         print("Warning: directory scan reached MAX_PAGES", file=sys.stderr)
