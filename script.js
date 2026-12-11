@@ -2394,7 +2394,7 @@ function formatFsPlusTime(seconds) {
         : `${minutes}:${String(secs).padStart(2, '0')}`;
 }
 
-function playFsPlusFileNativeFallback(file, fallbackId) {
+function playFsPlusFileNativeFallback(file, fallbackId, resumeAt = 0) {
     if (!currentItem || !file?.url) return false;
     const itemAtStart = currentItem;
     activePlaybackMode = 'fsplus';
@@ -2475,6 +2475,9 @@ function playFsPlusFileNativeFallback(file, fallbackId) {
     video.addEventListener('loadedmetadata', () => {
         duration.textContent = formatFsPlusTime(video.duration);
         seek.max = Math.max(1, Math.floor(video.duration * 10));
+        if (Number.isFinite(resumeAt) && resumeAt > 0 && resumeAt < video.duration) {
+            video.currentTime = resumeAt;
+        }
         syncSeekSlider();
     });
     video.addEventListener('timeupdate', () => {
@@ -2637,14 +2640,19 @@ function playFsPlusFileNativeFallback(file, fallbackId) {
         }
     }, { once: true });
 
+    video.addEventListener('play', startProgressTracking);
+    video.addEventListener('pause', stopProgressTracking);
+    video.addEventListener('ended', stopProgressTracking);
     video.src = file.url;
     nowPlayingLabel.textContent = itemAtStart.title || itemAtStart.name || 'Now Playing';
-    activeSourceName.textContent = 'CineHub';
+    activeSourceName.textContent = 'FS Plus';
     if (activeQuality) activeQuality.textContent = '';
     itemAtStart.lastSource = 'FS Plus';
     if (!String(itemAtStart.id).startsWith('fsplus-')) saveContinue(itemAtStart, 'FS Plus');
-    startProgressTracking();
-    video.play().catch(() => {});
+    const nativePlayRequest = video.play();
+    if (nativePlayRequest && typeof nativePlayRequest.catch === 'function') {
+        nativePlayRequest.catch(error => console.info('Native player requires a manual Play tap:', error));
+    }
     return true;
 }
 
@@ -3508,11 +3516,12 @@ function playFsPlusFile(file, fallbackId) {
     const downloadButton = playerIframeWrap.querySelector('.fsplus-art-download');
     const localSubtitles = [];
     let fallbackStarted = false;
-    let playbackConfirmed = false;
 
     // FS Plus catalogue links are direct .mp4 files. Keep file.url byte-for-byte
     // as supplied by the catalogue and let the browser's native MP4 pipeline play it.
-    const art = new window.Artplayer({
+    let art;
+    try {
+        art = new window.Artplayer({
         container: app,
         url: file.url,
         volume: 0.8,
@@ -3547,7 +3556,14 @@ function playFsPlusFile(file, fallbackId) {
             playsinline: true,
             controls: false
         }
-    });
+    
+        autoPlayback: false
+        });
+    } catch (error) {
+        console.error('ArtPlayer initialization failed; using native FS Plus player:', error);
+        notify('ArtPlayer could not initialize. Switching to compatibility player…', 'warning');
+        return playFsPlusFileNativeFallback(file, fallbackId);
+    }
     fsPlusArtPlayer = art;
 
     const toWebVtt = (raw, isVtt) => {
@@ -3645,21 +3661,26 @@ function playFsPlusFile(file, fallbackId) {
     });
 
     art.on('video:playing', () => {
-        playbackConfirmed = true;
+        startProgressTracking();
+    });
+
+    art.on('video:pause', () => {
+        stopProgressTracking();
+    });
+
+    art.on('video:ended', () => {
+        stopProgressTracking();
     });
 
     art.on('video:error', error => {
-        if (fallbackStarted || playbackConfirmed || currentItem !== itemAtStart) return;
+        if (fallbackStarted || currentItem !== itemAtStart) return;
         fallbackStarted = true;
-        console.warn('FS Plus ArtPlayer media error:', error);
+        const resumeAt = Number(art.currentTime) || 0;
+        console.warn('FS Plus ArtPlayer media error; retrying with native player:', error);
         disposeFsPlusArtPlayer();
         playerIframeWrap.innerHTML = '';
-        if (SOURCES[0] && itemAtStart.imdb_id) {
-            notify('FS Plus could not play this file. Trying Source 1…', 'warning');
-            playSource(SOURCES[0], fallbackId || itemAtStart.id, true);
-        } else {
-            notify('This FS Plus MP4 could not be played by this browser.', 'error');
-        }
+        notify('ArtPlayer encountered a playback problem. Switching to compatibility player…', 'warning');
+        playFsPlusFileNativeFallback(file, fallbackId, resumeAt);
     });
 
     nowPlayingLabel.textContent = itemAtStart.title || itemAtStart.name || 'Now Playing';
@@ -3667,8 +3688,6 @@ function playFsPlusFile(file, fallbackId) {
     if (activeQuality) activeQuality.textContent = '';
     itemAtStart.lastSource = 'FS Plus';
     if (!String(itemAtStart.id).startsWith('fsplus-')) saveContinue(itemAtStart, 'FS Plus');
-    startProgressTracking();
-
     // This call stays in the user's original click path for mobile autoplay policy.
     const playRequest = art.play();
     if (playRequest && typeof playRequest.catch === 'function') {
