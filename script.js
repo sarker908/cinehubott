@@ -2548,7 +2548,7 @@ function playFsPlusFile(file, fallbackId) {
             const selected = best > 0 ? options[best] : options[options.length - 1];
             subtitleSelect.value = selected.value;
             subtitleSelect.dispatchEvent(new Event('change'));
-            notify(\`${added} subtitle file(s) loaded.\`, 'success');
+            notify(added + ' subtitle file(s) loaded.', 'success');
         } else {
             notify('No new subtitle files were loaded.', 'warning');
         }
