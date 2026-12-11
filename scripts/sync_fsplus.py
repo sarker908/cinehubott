@@ -119,16 +119,29 @@ def main():
     start = time.time()
     root_final, root_links = fetch_directory(BASE)
     roots = []
+    allowed_categories = {
+        "movies": {"english", "hindi"},
+        "shows": {"tv-shows", "indian-web-series"},
+    }
     for href in root_links:
-        url = clean_url(root_final, href)
-        if not url:
+        parent_url = clean_url(root_final, href)
+        if not parent_url or not urlsplit(parent_url).path.endswith("/"):
             continue
-        path = unquote(urlsplit(url).path).strip("/")
-        first = path.split("/", 1)[0].lower() if path else ""
-        if first in MEDIA_ROOTS and urlsplit(url).path.endswith("/"):
-            roots.append((url, first))
+        parent_path = unquote(urlsplit(parent_url).path).strip("/")
+        media_kind = parent_path.split("/", 1)[0].lower() if parent_path else ""
+        if media_kind not in allowed_categories:
+            continue
+        _, category_links = fetch_directory(parent_url)
+        for category_href in category_links:
+            category_url = clean_url(parent_url, category_href)
+            if not category_url or not urlsplit(category_url).path.endswith("/"):
+                continue
+            category_path = unquote(urlsplit(category_url).path).strip("/")
+            category_name = category_path.rsplit("/", 1)[-1].lower()
+            if category_name in allowed_categories[media_kind]:
+                roots.append((category_url, media_kind))
     if not roots:
-        raise RuntimeError("Could not discover a Movies or TV/Shows directory at the FS Plus root")
+        raise RuntimeError("Could not discover the selected English/Hindi movie and series folders")
 
     queue = [(url, kind, urlsplit(url).path) for url, kind in roots]
     visited = set()
@@ -142,8 +155,18 @@ def main():
         previous_manifest = json.loads(index_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         previous_manifest = {}
-    previous_movies = previous_manifest.get("movies", [])
-    previous_episodes = previous_manifest.get("episodes", [])
+    previous_movies = [
+        item for item in previous_manifest.get("movies", [])
+        if unquote(urlsplit(item.get("url", "")).path).lower().startswith(
+            ("/movies/english/", "/movies/hindi/")
+        )
+    ]
+    previous_episodes = [
+        item for item in previous_manifest.get("episodes", [])
+        if unquote(urlsplit(item.get("url", "")).path).lower().startswith(
+            ("/shows/tv-shows/", "/shows/indian-web-series/")
+        )
+    ]
 
     def publish_manifest(status, keep_previous=False):
         movies = unique((previous_movies if keep_previous else []) + movie_files, "url")
