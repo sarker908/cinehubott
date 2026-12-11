@@ -4899,7 +4899,7 @@ html { overflow-x: hidden; }
 
 /* ArtPlayer skin for FS Plus direct MP4 playback */
 .fsplus-artplayer-shell{width:100%;max-width:100%;background:#000;overflow:hidden;border-radius:10px}
-.fsplus-artplayer-shell .artplayer-app{width:100%;height:auto;aspect-ratio:16/9;max-height:min(78vh,900px);background:#000;--art-theme:#c8102e}
+.fsplus-artplayer-shell .artplayer-app{display:block;width:100%;height:auto;aspect-ratio:16/9;max-height:none;background:#000;--art-theme:#c8102e}
 .fsplus-artplayer-shell .art-video-player{width:100%!important;height:100%!important;font-family:'DM Sans',sans-serif;--art-theme:#c8102e}
 .fsplus-artplayer-shell .art-video-player .art-bottom{background:linear-gradient(180deg,transparent,rgba(0,0,0,.86))}
 .fsplus-art-tools{display:flex;align-items:center;flex-wrap:wrap;gap:9px;padding:10px 12px;border:1px solid rgba(255,255,255,.09);border-top:0;border-radius:0 0 10px 10px;background:#101015;color:#eee;font:500 11px 'DM Sans',sans-serif}
@@ -4911,5 +4911,4 @@ html { overflow-x: hidden; }
 .fsplus-art-download{font:600 11px 'DM Sans',sans-serif}
 #player-iframe-wrap:has(.fsplus-artplayer-shell){height:auto!important;min-height:0!important;max-height:none!important;aspect-ratio:auto!important;overflow:visible!important}
 .player-iframe-wrap-outer:has(.fsplus-artplayer-shell){height:auto;overflow:visible}
-@media(max-width:700px){.fsplus-artplayer-shell{border-radius:7px}.fsplus-artplayer-shell .artplayer-app{max-height:min(68vh,600px)}.fsplus-art-tools{gap:7px;padding:8px}.fsplus-art-tool,.fsplus-art-download{min-height:32px;padding:6px 8px;font-size:10px}.fsplus-art-subtitle-select{min-width:120px;max-width:48vw;min-height:32px}}
-@media(max-height:520px){.fsplus-artplayer-shell .artplayer-app{max-height:58vh}}
+@media(max-width:700px){.fsplus-artplayer-shell{border-radius:7px}.fsplus-art-tools{gap:7px;padding:8px}.fsplus-art-tool,.fsplus-art-download{min-height:32px;padding:6px 8px;font-size:10px}.fsplus-art-subtitle-select{min-width:120px;max-width:48vw;min-height:32px}}
