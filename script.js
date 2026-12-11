@@ -189,6 +189,7 @@ let watchlist        = JSON.parse(localStorage.getItem('ch_watchlist') || '[]');
 let continueWatching = JSON.parse(localStorage.getItem('ch_continue')  || '[]');
 let currentItem      = null;
 let fsPlusManifestPromise = null; // cached dynamic FS Plus index request
+let fsPlusManifestFetchedAt = 0;
 
 let progressTimer     = null; // interval driving live watch-progress updates
 let progressStartedAt = null; // Date.now() when the current playback session began
@@ -2170,17 +2171,23 @@ function normalizeFsPlusTitle(value) {
 }
 
 async function loadFsPlusManifest() {
-    if (!fsPlusManifestPromise) {
-        fsPlusManifestPromise = fetch('data/fsplus.json', { cache: 'no-cache' })
-            .then(response => {
-                if (!response.ok) throw new Error('FS Plus index is not available');
-                return response.json();
-            })
-            .catch(error => {
-                fsPlusManifestPromise = null;
-                throw error;
-            });
+    const now = Date.now();
+    if (fsPlusManifestPromise && now - fsPlusManifestFetchedAt < 30000) {
+        return fsPlusManifestPromise;
     }
+
+    fsPlusManifestFetchedAt = now;
+    const manifestUrl = `https://raw.githubusercontent.com/sarker908/cinehubott/main/data/fsplus.json?updated=${now}`;
+    fsPlusManifestPromise = fetch(manifestUrl, { cache: 'no-store' })
+        .then(response => {
+            if (!response.ok) throw new Error('FS Plus index is not available');
+            return response.json();
+        })
+        .catch(error => {
+            fsPlusManifestPromise = null;
+            fsPlusManifestFetchedAt = 0;
+            throw error;
+        });
     return fsPlusManifestPromise;
 }
 
