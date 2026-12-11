@@ -116,7 +116,7 @@ def main():
     if not roots:
         raise RuntimeError("Could not discover a Movies or TV/Shows directory at the FS Plus root")
 
-    queue = [(url, kind) for url, kind in roots]
+    queue = [(url, kind, urlsplit(url).path) for url, kind in roots]
     visited = set()
     movie_files = []
     episode_files = []
@@ -126,14 +126,14 @@ def main():
         while queue and len(visited) < MAX_PAGES and len(movie_files) + len(episode_files) < MAX_FILES:
             batch = []
             while queue and len(batch) < WORKERS:
-                url, kind = queue.pop(0)
+                url, kind, root_path = queue.pop(0)
                 if url not in visited:
                     visited.add(url)
-                    batch.append((url, kind))
-            futures = {pool.submit(fetch_directory, url): (url, kind) for url, kind in batch}
+                    batch.append((url, kind, root_path))
+            futures = {pool.submit(fetch_directory, url): (url, kind, root_path) for url, kind, root_path in batch}
             discovered_dirs = []
             for future in as_completed(futures):
-                requested, kind = futures[future]
+                requested, kind, root_path = futures[future]
                 try:
                     final_url, links = future.result()
                     parent_path = unquote(urlsplit(final_url).path)
@@ -143,6 +143,8 @@ def main():
                             continue
                         parts = urlsplit(target)
                         decoded_path = unquote(parts.path)
+                        if not parts.path.startswith(root_path):
+                            continue
                         ext = Path(decoded_path).suffix.lower()
                         if ext in VIDEO_EXTENSIONS:
                             filename = decoded_path.rstrip("/").split("/")[-1]
@@ -165,7 +167,7 @@ def main():
                                         "url": target, "path": decoded_path
                                     })
                         elif parts.path.endswith("/") and target not in visited:
-                            discovered_dirs.append((target, kind))
+                            discovered_dirs.append((target, kind, root_path))
                 except Exception as exc:
                     errors.append({"url": requested, "error": str(exc)[:240]})
             # Stable deduplication and keep the crawler from queuing the same folder twice.
