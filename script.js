@@ -2402,7 +2402,7 @@ function playFsPlusFile(file, fallbackId) {
     openPlaybackLayer();
     playerWrap.style.display = 'block';
     playerIframeWrap.innerHTML = `
-        <div class="fsplus-player" tabindex="0" aria-label="FS Plus media player">
+        <div class="fsplus-player" tabindex="0" aria-label="CineHub media player">
             <video class="fsplus-native-video" playsinline preload="metadata"></video>
             <div class="fsplus-controls" aria-label="Playback controls">
                 <div class="fsplus-seek-row">
@@ -2420,6 +2420,7 @@ function playFsPlusFile(file, fallbackId) {
                         <label class="fsplus-control-btn fsplus-subtitle-file" title="Load subtitle file" aria-label="Load subtitle file"><i class="fas fa-file-upload"></i><input class="fsplus-subtitle-input" type="file" accept=".srt,.vtt,text/vtt,application/x-subrip" multiple></label>
                         <label class="fsplus-control-btn fsplus-subtitle-folder" title="Load subtitle folder" aria-label="Load subtitle folder"><i class="fas fa-folder-open"></i><input class="fsplus-subtitle-folder-input" type="file" accept=".srt,.vtt,text/vtt,application/x-subrip" webkitdirectory directory multiple></label>
                     </div>
+                    <button class="fsplus-control-btn fsplus-download" type="button" aria-label="Download video" title="Download video"><i class="fas fa-download"></i></button>
                     <select class="fsplus-speed" aria-label="Playback speed">
                         <option value="0.5">0.5×</option><option value="0.75">0.75×</option>
                         <option value="1" selected>1×</option><option value="1.25">1.25×</option>
@@ -2440,6 +2441,7 @@ function playFsPlusFile(file, fallbackId) {
     const muteBtn = playerIframeWrap.querySelector('.fsplus-mute');
     const speed = playerIframeWrap.querySelector('.fsplus-speed');
     const fullscreenBtn = playerIframeWrap.querySelector('.fsplus-fullscreen');
+    const downloadBtn = playerIframeWrap.querySelector('.fsplus-download');
     const subtitleSelect = playerIframeWrap.querySelector('.fsplus-subtitle-select');
     const subtitleInput = playerIframeWrap.querySelector('.fsplus-subtitle-input');
     const subtitleFolderInput = playerIframeWrap.querySelector('.fsplus-subtitle-folder-input');
@@ -2464,24 +2466,34 @@ function playFsPlusFile(file, fallbackId) {
     video.addEventListener('click', () => video.paused ? video.play().catch(() => {}) : video.pause());
     video.addEventListener('play', syncPlayButton);
     video.addEventListener('pause', syncPlayButton);
+    const syncSeekSlider = () => {
+        const pct = Number.isFinite(video.duration) && video.duration > 0
+            ? Math.min(100, Math.max(0, (video.currentTime / video.duration) * 100))
+            : 0;
+        seek.style.background = `linear-gradient(to right,#e50914 0%,#e50914 ${pct}%,rgba(255,255,255,.24) ${pct}%,rgba(255,255,255,.24) 100%)`;
+    };
     video.addEventListener('loadedmetadata', () => {
         duration.textContent = formatFsPlusTime(video.duration);
         seek.max = Math.max(1, Math.floor(video.duration * 10));
+        syncSeekSlider();
     });
     video.addEventListener('timeupdate', () => {
         currentTime.textContent = formatFsPlusTime(video.currentTime);
         if (!seek.matches(':active') && Number.isFinite(video.duration) && video.duration > 0) {
             seek.value = Math.floor(video.currentTime * 10);
         }
+        syncSeekSlider();
     });
     seek.addEventListener('input', () => {
         if (Number.isFinite(video.duration)) video.currentTime = Number(seek.value) / 10;
+        syncSeekSlider();
     });
     const syncVolumeSlider = () => {
         const pct = Math.round(video.volume * 100);
         volume.style.background = `linear-gradient(to right,#e50914 0%,#e50914 ${pct}%,rgba(255,255,255,.24) ${pct}%,rgba(255,255,255,.24) 100%)`;
     };
     syncVolumeSlider();
+    syncSeekSlider();
     volume.addEventListener('input', () => {
         video.volume = Number(volume.value);
         video.muted = video.volume === 0;
@@ -2569,6 +2581,16 @@ function playFsPlusFile(file, fallbackId) {
         event.target.value = '';
     });
     speed.addEventListener('change', () => { video.playbackRate = Number(speed.value); });
+    downloadBtn.addEventListener('click', () => {
+        const link = document.createElement('a');
+        link.href = file.url;
+        link.download = decodeURIComponent((file.url.split('/').pop() || 'cinehub-video').split('?')[0]);
+        link.target = '_blank';
+        link.rel = 'noopener';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+    });
     fullscreenBtn.addEventListener('click', async () => {
         const target = player;
         try {
@@ -2579,6 +2601,10 @@ function playFsPlusFile(file, fallbackId) {
             console.warn('FS Plus fullscreen failed:', error);
             notify('Fullscreen is not available in this browser.', 'warning');
         }
+    });
+    player.focus({ preventScroll: true });
+    player.addEventListener('pointerdown', event => {
+        if (!event.target.closest('button,input,select,label')) player.focus({ preventScroll: true });
     });
     player.addEventListener('keydown', event => {
         if (event.target.matches('input,select,button')) return;
@@ -2613,7 +2639,7 @@ function playFsPlusFile(file, fallbackId) {
 
     video.src = file.url;
     nowPlayingLabel.textContent = itemAtStart.title || itemAtStart.name || 'Now Playing';
-    activeSourceName.textContent = 'FS Plus';
+    activeSourceName.textContent = 'CineHub';
     if (activeQuality) activeQuality.textContent = '';
     itemAtStart.lastSource = 'FS Plus';
     if (!String(itemAtStart.id).startsWith('fsplus-')) saveContinue(itemAtStart, 'FS Plus');
