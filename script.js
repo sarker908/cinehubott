@@ -3678,11 +3678,10 @@ function playFsPlusFile(file, fallbackId) {
         }
     });
 
-    art.on('ready', () => {
-        if (currentItem !== itemAtStart || fsPlusArtPlayer !== art) return;
-        const playRequest = art.play();
-        if (playRequest && typeof playRequest.catch === 'function') playRequest.catch(() => {});
-    });
+    // Start playback immediately in the original click handler so mobile
+    // browsers do not reject it as a delayed autoplay request.
+    const playRequest = art.play();
+    if (playRequest && typeof playRequest.catch === 'function') playRequest.catch(() => {});
 
     nowPlayingLabel.textContent = itemAtStart.title || itemAtStart.name || 'Now Playing';
     activeSourceName.textContent = 'FS Plus';
