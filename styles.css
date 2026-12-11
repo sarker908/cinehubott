@@ -4658,3 +4658,109 @@ html { overflow-x: hidden; }
   .movie-keyword-row > img { flex-basis: 132px; width: 132px; }
   .movie-keyword-row-info strong { font-size: 13px; }
 }
+
+
+/* FS Plus custom media player */
+.fsplus-player {
+  position:relative;
+  display:flex;
+  flex-direction:column;
+  width:100%;
+  height:100%;
+  min-height:0;
+  overflow:hidden;
+  background:#000;
+  color:#fff;
+  outline:none;
+}
+.fsplus-native-video {
+  display:block;
+  width:100%;
+  height:100%;
+  min-height:0;
+  flex:1 1 auto;
+  background:#000;
+  object-fit:contain;
+}
+.fsplus-controls {
+  flex:0 0 auto;
+  padding:10px 14px 12px;
+  background:linear-gradient(180deg,#17181d,#0b0c10);
+  border-top:1px solid rgba(255,255,255,.09);
+}
+.fsplus-seek-row { display:flex; align-items:center; width:100%; margin:0 0 9px; }
+.fsplus-seek,.fsplus-volume {
+  appearance:none;
+  -webkit-appearance:none;
+  height:4px;
+  border:0;
+  border-radius:99px;
+  background:rgba(255,255,255,.24);
+  cursor:pointer;
+  accent-color:#e50914;
+}
+.fsplus-seek { width:100%; }
+.fsplus-seek::-webkit-slider-thumb,.fsplus-volume::-webkit-slider-thumb {
+  appearance:none;
+  -webkit-appearance:none;
+  width:12px;
+  height:12px;
+  border-radius:50%;
+  background:#e50914;
+  box-shadow:0 0 0 3px rgba(229,9,20,.16);
+}
+.fsplus-seek::-moz-range-thumb,.fsplus-volume::-moz-range-thumb {
+  width:12px;
+  height:12px;
+  border:0;
+  border-radius:50%;
+  background:#e50914;
+}
+.fsplus-control-row { display:flex; align-items:center; gap:13px; min-height:34px; }
+.fsplus-control-btn {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  flex:0 0 34px;
+  width:34px;
+  height:34px;
+  padding:0;
+  border:0;
+  border-radius:7px;
+  background:transparent;
+  color:#f5f5f5;
+  font-size:15px;
+  cursor:pointer;
+}
+.fsplus-control-btn:hover { background:rgba(255,255,255,.12); color:#fff; }
+.fsplus-time { color:#e5e5e8; font:500 12px/1 'DM Sans',sans-serif; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.fsplus-time-divider { color:#85858d; }
+.fsplus-volume-group { display:flex; align-items:center; gap:6px; margin-left:auto; }
+.fsplus-volume { width:clamp(58px,9vw,105px); }
+.fsplus-speed {
+  height:32px;
+  min-width:62px;
+  padding:0 7px;
+  border:1px solid rgba(255,255,255,.16);
+  border-radius:7px;
+  background:#17181d;
+  color:#f5f5f5;
+  font:600 12px 'DM Sans',sans-serif;
+}
+.fsplus-player:fullscreen {
+  width:100vw;
+  height:100vh;
+  max-width:none;
+  max-height:none;
+  background:#000;
+}
+.fsplus-player:fullscreen .fsplus-native-video { flex:1 1 auto; height:auto; max-height:none; }
+.fsplus-player:fullscreen .fsplus-controls { padding:12px 22px 16px; }
+@media(max-width:600px) {
+  .fsplus-controls { padding:7px 9px 9px; }
+  .fsplus-control-row { gap:6px; }
+  .fsplus-control-btn { flex-basis:31px; width:31px; height:31px; }
+  .fsplus-time { font-size:10px; }
+  .fsplus-volume { width:48px; }
+  .fsplus-speed { min-width:53px; height:29px; font-size:11px; }
+}
