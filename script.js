@@ -2460,8 +2460,6 @@ function playFsPlusFile(file, fallbackId) {
         muteBtn.setAttribute('aria-label', muted ? 'Unmute' : 'Mute');
         muteBtn.title = muted ? 'Unmute' : 'Mute';
     };
-    syncVolumeSlider();
-
     playBtn.addEventListener('click', () => video.paused ? video.play().catch(() => {}) : video.pause());
     video.addEventListener('click', () => video.paused ? video.play().catch(() => {}) : video.pause());
     video.addEventListener('play', syncPlayButton);
@@ -2483,6 +2481,7 @@ function playFsPlusFile(file, fallbackId) {
         const pct = Math.round(video.volume * 100);
         volume.style.background = `linear-gradient(to right,#e50914 0%,#e50914 ${pct}%,rgba(255,255,255,.24) ${pct}%,rgba(255,255,255,.24) 100%)`;
     };
+    syncVolumeSlider();
     volume.addEventListener('input', () => {
         video.volume = Number(volume.value);
         video.muted = video.volume === 0;
