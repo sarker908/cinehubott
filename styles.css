@@ -4785,3 +4785,103 @@ html { overflow-x: hidden; }
 .fsplus-detail-panel h1 { margin:12px 0 8px; font-size:clamp(25px,4vw,42px); }
 .fsplus-detail-panel p { color:var(--muted,#aaa); margin:7px 0; }
 @media (max-width:640px) { .fsplus-search-wrap { flex-wrap:wrap; gap:8px; } #fsplus-count { flex-basis:100%; padding-left:26px; } .fsplus-catalog-poster { padding:12px !important; } }
+
+
+/* FS Plus player refinement: compact, aligned controls and subtitle picker */
+.fsplus-player {
+  border:1px solid rgba(255,255,255,.10);
+  border-radius:10px;
+}
+.fsplus-native-video::cue {
+  color:#fff;
+  background:rgba(0,0,0,.78);
+  font-size:1.15em;
+  line-height:1.4;
+}
+.fsplus-controls {
+  padding:11px 16px 13px;
+  background:linear-gradient(180deg,rgba(23,24,29,.98),#090a0d);
+  box-shadow:0 -8px 22px rgba(0,0,0,.2);
+}
+.fsplus-control-row {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  min-height:36px;
+}
+.fsplus-control-btn {
+  width:36px;
+  height:36px;
+  flex:0 0 36px;
+  border-radius:9px;
+  color:#f2f2f4;
+  transition:background .18s ease,color .18s ease,transform .18s ease;
+}
+.fsplus-control-btn:active { transform:scale(.94); }
+.fsplus-play { background:rgba(229,9,20,.14); color:#ff525b; }
+.fsplus-play:hover { background:#e50914; color:#fff; }
+.fsplus-volume-group {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  margin-left:auto;
+}
+.fsplus-volume {
+  width:clamp(54px,7vw,92px);
+  background:linear-gradient(to right,#e50914 0%,#e50914 100%,rgba(255,255,255,.24) 100%);
+}
+.fsplus-volume::-webkit-slider-thumb { width:11px; height:11px; }
+.fsplus-volume::-moz-range-thumb { width:11px; height:11px; }
+.fsplus-subtitle-group {
+  display:flex;
+  align-items:center;
+  gap:4px;
+}
+.fsplus-subtitle-select {
+  width:116px;
+  max-width:18vw;
+  height:34px;
+  padding:0 8px;
+  border:1px solid rgba(255,255,255,.14);
+  border-radius:8px;
+  outline:none;
+  background:#17181d;
+  color:#e9e9ec;
+  font:500 11px 'DM Sans',sans-serif;
+  text-overflow:ellipsis;
+}
+.fsplus-subtitle-select:focus,.fsplus-speed:focus {
+  border-color:rgba(229,9,20,.75);
+}
+.fsplus-subtitle-file,.fsplus-subtitle-folder {
+  position:relative;
+  cursor:pointer;
+}
+.fsplus-subtitle-input,.fsplus-subtitle-folder-input {
+  display:none !important;
+}
+.fsplus-speed {
+  height:34px;
+  border-radius:8px;
+}
+.fsplus-seek {
+  height:5px;
+  background:linear-gradient(to right,#e50914 0%,#e50914 0%,rgba(255,255,255,.22) 0%,rgba(255,255,255,.22) 100%);
+}
+.fsplus-seek::-webkit-slider-thumb { width:13px; height:13px; }
+.fsplus-seek::-moz-range-thumb { width:13px; height:13px; }
+@media(max-width:700px) {
+  .fsplus-controls { padding:8px 9px 10px; }
+  .fsplus-control-row { gap:5px; }
+  .fsplus-control-btn { width:31px; height:31px; flex-basis:31px; }
+  .fsplus-subtitle-select { width:88px; max-width:23vw; height:30px; padding:0 5px; font-size:10px; }
+  .fsplus-speed { min-width:49px; height:30px; padding:0 4px; }
+  .fsplus-volume { width:44px; }
+  .fsplus-time { font-size:10px; }
+}
+@media(max-width:390px) {
+  .fsplus-time-divider { display:none; }
+  .fsplus-time { font-size:9px; }
+  .fsplus-volume { width:34px; }
+  .fsplus-subtitle-select { width:72px; }
+}
