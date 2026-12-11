@@ -2237,6 +2237,17 @@ async function findFsPlusMatch(item) {
     return bestScore >= 84 ? best : null;
 }
 
+function formatFsPlusTime(seconds) {
+    if (!Number.isFinite(seconds) || seconds < 0) seconds = 0;
+    const total = Math.floor(seconds);
+    const hours = Math.floor(total / 3600);
+    const minutes = Math.floor((total % 3600) / 60);
+    const secs = total % 60;
+    return hours
+        ? `${hours}:${String(minutes).padStart(2, '0')}:${String(secs).padStart(2, '0')}`
+        : `${minutes}:${String(secs).padStart(2, '0')}`;
+}
+
 function playFsPlusFile(file, fallbackId) {
     if (!currentItem || !file?.url) return false;
     const itemAtStart = currentItem;
@@ -2244,15 +2255,112 @@ function playFsPlusFile(file, fallbackId) {
     activeEmbeddedSource = null;
     openPlaybackLayer();
     playerWrap.style.display = 'block';
-    playerIframeWrap.innerHTML = '';
-    const video = document.createElement('video');
-    video.className = 'fsplus-native-video';
-    video.controls = true;
-    video.autoplay = true;
-    video.playsInline = true;
-    video.preload = 'metadata';
-    video.style.cssText = 'display:block;width:100%;height:100%;max-height:72vh;background:#000;object-fit:contain;';
+    playerIframeWrap.innerHTML = `
+        <div class="fsplus-player" tabindex="0" aria-label="FS Plus media player">
+            <video class="fsplus-native-video" playsinline preload="metadata"></video>
+            <div class="fsplus-controls" aria-label="Playback controls">
+                <div class="fsplus-seek-row">
+                    <input class="fsplus-seek" type="range" min="0" max="1000" value="0" step="1" aria-label="Seek">
+                </div>
+                <div class="fsplus-control-row">
+                    <button class="fsplus-control-btn fsplus-play" type="button" aria-label="Play"><i class="fas fa-play"></i></button>
+                    <span class="fsplus-time"><span class="fsplus-current-time">0:00</span><span class="fsplus-time-divider"> / </span><span class="fsplus-duration">0:00</span></span>
+                    <div class="fsplus-volume-group">
+                        <button class="fsplus-control-btn fsplus-mute" type="button" aria-label="Mute"><i class="fas fa-volume-up"></i></button>
+                        <input class="fsplus-volume" type="range" min="0" max="1" value="1" step="0.05" aria-label="Volume">
+                    </div>
+                    <select class="fsplus-speed" aria-label="Playback speed">
+                        <option value="0.5">0.5×</option><option value="0.75">0.75×</option>
+                        <option value="1" selected>1×</option><option value="1.25">1.25×</option>
+                        <option value="1.5">1.5×</option><option value="1.75">1.75×</option><option value="2">2×</option>
+                    </select>
+                    <button class="fsplus-control-btn fsplus-fullscreen" type="button" aria-label="Fullscreen"><i class="fas fa-expand"></i></button>
+                </div>
+            </div>
+        </div>
+    `;
+    const player = playerIframeWrap.querySelector('.fsplus-player');
+    const video = playerIframeWrap.querySelector('.fsplus-native-video');
+    const playBtn = playerIframeWrap.querySelector('.fsplus-play');
+    const seek = playerIframeWrap.querySelector('.fsplus-seek');
+    const currentTime = playerIframeWrap.querySelector('.fsplus-current-time');
+    const duration = playerIframeWrap.querySelector('.fsplus-duration');
+    const volume = playerIframeWrap.querySelector('.fsplus-volume');
+    const muteBtn = playerIframeWrap.querySelector('.fsplus-mute');
+    const speed = playerIframeWrap.querySelector('.fsplus-speed');
+    const fullscreenBtn = playerIframeWrap.querySelector('.fsplus-fullscreen');
     let fallbackStarted = false;
+
+    const syncPlayButton = () => {
+        const playing = !video.paused;
+        playBtn.innerHTML = playing ? '<i class="fas fa-pause"></i>' : '<i class="fas fa-play"></i>';
+        playBtn.setAttribute('aria-label', playing ? 'Pause' : 'Play');
+    };
+    const syncVolumeButton = () => {
+        const muted = video.muted || video.volume === 0;
+        muteBtn.innerHTML = muted
+            ? '<i class="fas fa-volume-mute"></i>'
+            : video.volume < 0.5 ? '<i class="fas fa-volume-down"></i>' : '<i class="fas fa-volume-up"></i>';
+        muteBtn.setAttribute('aria-label', muted ? 'Unmute' : 'Mute');
+    };
+
+    playBtn.addEventListener('click', () => video.paused ? video.play().catch(() => {}) : video.pause());
+    video.addEventListener('click', () => video.paused ? video.play().catch(() => {}) : video.pause());
+    video.addEventListener('play', syncPlayButton);
+    video.addEventListener('pause', syncPlayButton);
+    video.addEventListener('loadedmetadata', () => {
+        duration.textContent = formatFsPlusTime(video.duration);
+        seek.max = Math.max(1, Math.floor(video.duration * 10));
+    });
+    video.addEventListener('timeupdate', () => {
+        currentTime.textContent = formatFsPlusTime(video.currentTime);
+        if (!seek.matches(':active') && Number.isFinite(video.duration) && video.duration > 0) {
+            seek.value = Math.floor(video.currentTime * 10);
+        }
+    });
+    seek.addEventListener('input', () => {
+        if (Number.isFinite(video.duration)) video.currentTime = Number(seek.value) / 10;
+    });
+    volume.addEventListener('input', () => {
+        video.volume = Number(volume.value);
+        video.muted = video.volume === 0;
+        syncVolumeButton();
+    });
+    muteBtn.addEventListener('click', () => {
+        video.muted = !video.muted;
+        syncVolumeButton();
+    });
+    speed.addEventListener('change', () => { video.playbackRate = Number(speed.value); });
+    fullscreenBtn.addEventListener('click', async () => {
+        const target = player;
+        try {
+            if (document.fullscreenElement) await document.exitFullscreen();
+            else if (target.requestFullscreen) await target.requestFullscreen();
+            else if (target.webkitRequestFullscreen) target.webkitRequestFullscreen();
+        } catch (error) {
+            console.warn('FS Plus fullscreen failed:', error);
+            notify('Fullscreen is not available in this browser.', 'warning');
+        }
+    });
+    player.addEventListener('keydown', event => {
+        if (event.target.matches('input,select,button')) return;
+        if (event.key === ' ' || event.key.toLowerCase() === 'k') {
+            event.preventDefault();
+            video.paused ? video.play().catch(() => {}) : video.pause();
+        } else if (event.key === 'ArrowLeft') {
+            event.preventDefault();
+            video.currentTime = Math.max(0, video.currentTime - 10);
+        } else if (event.key === 'ArrowRight') {
+            event.preventDefault();
+            video.currentTime = Math.min(video.duration || Infinity, video.currentTime + 10);
+        } else if (event.key.toLowerCase() === 'm') {
+            video.muted = !video.muted;
+            syncVolumeButton();
+        } else if (event.key.toLowerCase() === 'f') {
+            fullscreenBtn.click();
+        }
+    });
+
     video.addEventListener('error', () => {
         if (fallbackStarted || currentItem !== itemAtStart) return;
         fallbackStarted = true;
@@ -2264,7 +2372,7 @@ function playFsPlusFile(file, fallbackId) {
             notify('No compatible FS Plus file or fallback source was found.', 'error');
         }
     }, { once: true });
-    playerIframeWrap.appendChild(video);
+
     video.src = file.url;
     nowPlayingLabel.textContent = itemAtStart.title || itemAtStart.name || 'Now Playing';
     activeSourceName.textContent = 'FS Plus';
