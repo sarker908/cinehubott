@@ -1,0 +1,211 @@
+#!/usr/bin/env python3
+"""Build a periodically refreshed FS Plus media index for CineHub.
+
+Uses only Python's standard library so it runs on GitHub-hosted runners.
+The crawler only follows directories under the Movies and TV/Shows roots.
+"""
+from __future__ import annotations
+
+import json
+import re
+import sys
+import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from html.parser import HTMLParser
+from urllib.parse import urljoin, urlsplit, unquote
+from urllib.request import Request, urlopen
+from datetime import datetime, timezone
+from pathlib import Path
+
+BASE = "https://fs.plus.net.bd/"
+HOST = urlsplit(BASE).netloc.lower()
+VIDEO_EXTENSIONS = {".mp4", ".mkv", ".m4v", ".webm", ".avi", ".mov", ".ts"}
+MEDIA_ROOTS = {"movies", "shows", "tv-series", "tvshows", "series", "tv"}
+MAX_PAGES = 15000
+MAX_FILES = 60000
+WORKERS = 8
+TIMEOUT = 25
+USER_AGENT = "CineHub-FSPlus-Indexer/1.0 (+https://github.com/sarker908/cinehubott)"
+
+class LinkParser(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.links = []
+    def handle_starttag(self, tag, attrs):
+        if tag.lower() == "a":
+            href = dict(attrs).get("href")
+            if href:
+                self.links.append(href)
+
+def fetch_directory(url):
+    req = Request(url, headers={"User-Agent": USER_AGENT, "Accept": "text/html,*/*"})
+    with urlopen(req, timeout=TIMEOUT) as response:
+        final_url = response.geturl()
+        content_type = response.headers.get("Content-Type", "")
+        if "text/html" not in content_type.lower():
+            raise RuntimeError("Directory response was not HTML")
+        raw = response.read(8 * 1024 * 1024)
+    parser = LinkParser()
+    parser.feed(raw.decode("utf-8", errors="replace"))
+    return final_url, parser.links
+
+def clean_url(current, href):
+    href = href.strip()
+    if not href or href.startswith(("#", "javascript:", "mailto:")):
+        return None
+    target = urljoin(current, href)
+    parts = urlsplit(target)
+    if parts.scheme not in ("http", "https") or parts.netloc.lower() != HOST:
+        return None
+    if "/_h5ai/" in parts.path:
+        return None
+    return target.split("#", 1)[0]
+
+def title_from_filename(filename):
+    stem = re.sub(r"\.[^.]+$", "", filename)
+    stem = re.sub(r"^\s*\(\d+\)\s*", "", stem)
+    stem = re.sub(r"\[[^\]]*(?:480p|720p|1080p|2160p|4k|bluray|web.?dl)[^\]]*\]", " ", stem, flags=re.I)
+    stem = re.sub(r"\b(480p|720p|1080p|2160p|4k|8k|web.?dl|webrip|bluray|brrip|hdrip|hdtv|x264|x265|hevc|h264|h265|aac|dts|proper|repack)\b", " ", stem, flags=re.I)
+    year_match = re.search(r"\b(19\d{2}|20\d{2})\b", stem)
+    year = int(year_match.group(1)) if year_match else None
+    if year_match:
+        stem = stem[:year_match.start()] + " " + stem[year_match.end():]
+    stem = re.sub(r"[._]+", " ", stem)
+    stem = re.sub(r"\s+", " ", stem).strip(" -_.()[]")
+    return stem, year
+
+def parse_episode(relative_parts, filename):
+    full = "/".join(relative_parts + [filename])
+    match = re.search(r"(?i)\bS(\d{1,2})[ ._-]*E(\d{1,3})\b", full)
+    season = episode = None
+    if match:
+        season, episode = int(match.group(1)), int(match.group(2))
+    else:
+        season_match = re.search(r"(?i)\bSeason[ ._-]*(\d{1,2})\b", full)
+        ep_match = re.search(r"(?i)\b(?:Episode|Ep)[ ._-]*(\d{1,3})\b", filename)
+        if season_match and ep_match:
+            season, episode = int(season_match.group(1)), int(ep_match.group(1))
+    if season is None or episode is None:
+        return None
+    season_folder_index = next((i for i, part in enumerate(relative_parts)
+                                if re.search(r"(?i)\bSeason[ ._-]*\d{1,2}\b", part)), None)
+    if season_folder_index is not None and season_folder_index > 0:
+        show_name = relative_parts[season_folder_index - 1]
+    elif len(relative_parts) >= 2:
+        show_name = relative_parts[-1]
+    elif relative_parts:
+        show_name = relative_parts[0]
+    else:
+        show_name = title_from_filename(filename)[0]
+    episode_title, _ = title_from_filename(filename)
+    episode_title = re.sub(r"(?i)\bS\d{1,2}[ ._-]*E\d{1,3}\b", "", episode_title).strip(" -_.")
+    return {"show": show_name, "season": season, "episode": episode, "episodeTitle": episode_title}
+
+def main():
+    start = time.time()
+    root_final, root_links = fetch_directory(BASE)
+    roots = []
+    for href in root_links:
+        url = clean_url(root_final, href)
+        if not url:
+            continue
+        path = unquote(urlsplit(url).path).strip("/")
+        first = path.split("/", 1)[0].lower() if path else ""
+        if first in MEDIA_ROOTS and urlsplit(url).path.endswith("/"):
+            roots.append((url, first))
+    if not roots:
+        raise RuntimeError("Could not discover a Movies or TV/Shows directory at the FS Plus root")
+
+    queue = [(url, kind) for url, kind in roots]
+    visited = set()
+    movie_files = []
+    episode_files = []
+    errors = []
+
+    with ThreadPoolExecutor(max_workers=WORKERS) as pool:
+        while queue and len(visited) < MAX_PAGES and len(movie_files) + len(episode_files) < MAX_FILES:
+            batch = []
+            while queue and len(batch) < WORKERS:
+                url, kind = queue.pop(0)
+                if url not in visited:
+                    visited.add(url)
+                    batch.append((url, kind))
+            futures = {pool.submit(fetch_directory, url): (url, kind) for url, kind in batch}
+            discovered_dirs = []
+            for future in as_completed(futures):
+                requested, kind = futures[future]
+                try:
+                    final_url, links = future.result()
+                    parent_path = unquote(urlsplit(final_url).path)
+                    for href in links:
+                        target = clean_url(final_url, href)
+                        if not target:
+                            continue
+                        parts = urlsplit(target)
+                        decoded_path = unquote(parts.path)
+                        ext = Path(decoded_path).suffix.lower()
+                        if ext in VIDEO_EXTENSIONS:
+                            filename = decoded_path.rstrip("/").split("/")[-1]
+                            if kind == "movies":
+                                title, year = title_from_filename(filename)
+                                if title:
+                                    movie_files.append({
+                                        "title": title, "year": year,
+                                        "filename": filename, "url": target,
+                                        "path": decoded_path
+                                    })
+                            else:
+                                relative = [p for p in decoded_path.split("/") if p]
+                                root_name = next((i for i,p in enumerate(relative) if p.lower() in MEDIA_ROOTS), -1)
+                                relative = relative[root_name + 1:] if root_name >= 0 else relative[:-1]
+                                parsed = parse_episode(relative[:-1], filename)
+                                if parsed:
+                                    episode_files.append({
+                                        **parsed, "filename": filename,
+                                        "url": target, "path": decoded_path
+                                    })
+                        elif parts.path.endswith("/") and target not in visited:
+                            discovered_dirs.append((target, kind))
+                except Exception as exc:
+                    errors.append({"url": requested, "error": str(exc)[:240]})
+            # Stable deduplication and keep the crawler from queuing the same folder twice.
+            for item in discovered_dirs:
+                if item[0] not in visited and all(existing[0] != item[0] for existing in queue):
+                    queue.append(item)
+
+    if not movie_files and not episode_files:
+        raise RuntimeError("FS Plus scan returned no media files; preserving the previous index")
+
+    def unique(items, key):
+        seen, result = set(), []
+        for item in items:
+            marker = item[key]
+            if marker not in seen:
+                seen.add(marker)
+                result.append(item)
+        return result
+
+    manifest = {
+        "schemaVersion": 1,
+        "updatedAt": datetime.now(timezone.utc).isoformat(),
+        "source": BASE,
+        "stats": {
+            "directoriesScanned": len(visited),
+            "movieFiles": len(movie_files),
+            "episodeFiles": len(episode_files),
+            "errors": len(errors),
+            "durationSeconds": round(time.time() - start, 1),
+        },
+        "movies": unique(movie_files, "url"),
+        "episodes": unique(episode_files, "url"),
+        "scanErrors": errors[:100],
+    }
+    output = Path("data/fsplus.json")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(json.dumps(manifest, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
+    print(json.dumps(manifest["stats"], indent=2))
+    if len(visited) >= MAX_PAGES:
+        print("Warning: directory scan reached MAX_PAGES", file=sys.stderr)
+
+if __name__ == "__main__":
+    main()
