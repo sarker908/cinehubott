@@ -4893,3 +4893,19 @@ html { overflow-x: hidden; }
 }
 .fsplus-download { color:#f5f5f5; }
 .fsplus-download:hover { background:rgba(229,9,20,.18); color:#ff525b; }
+
+
+/* CineHub Video.js player skin */
+.fsplus-videojs-shell{width:100%;max-width:100%;background:#000}
+.fsplus-videojs-shell .video-js{width:100%;height:auto;padding-top:56.25%;background:#000;font-family:'DM Sans',sans-serif}
+.fsplus-videojs-shell .vjs-tech{object-fit:contain}
+.fsplus-videojs-shell .vjs-control-bar{background:linear-gradient(180deg,rgba(10,10,14,.82),rgba(5,5,8,.98));height:3.2em}
+.fsplus-videojs-shell .vjs-play-progress,.fsplus-videojs-shell .vjs-volume-level,.fsplus-videojs-shell .vjs-slider-bar{background:#c8102e}
+.fsplus-videojs-shell .vjs-big-play-button{left:50%;top:50%;transform:translate(-50%,-50%);width:2.6em;height:2.6em;border:1px solid rgba(255,255,255,.72);border-radius:50%;background:rgba(200,16,46,.9);line-height:2.5em}
+.fsplus-videojs-shell .vjs-big-play-button:hover{background:#e8304a}
+.fsplus-videojs-shell .vjs-menu-button-popup .vjs-menu .vjs-menu-content{background:rgba(12,12,16,.97)}
+.fsplus-subtitle-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 12px;background:#101015;border-top:1px solid rgba(255,255,255,.08);color:#aaa;font-size:11px}
+.fsplus-subtitle-upload{display:inline-flex;align-items:center;gap:6px;padding:7px 10px;border:1px solid rgba(255,255,255,.14);border-radius:6px;color:#eee;cursor:pointer}
+.fsplus-subtitle-upload:hover{border-color:#c8102e}
+.fsplus-subtitle-upload input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+@media(max-width:600px){.fsplus-videojs-shell .video-js{padding-top:56.25%}.fsplus-videojs-shell .vjs-control-bar{height:3.5em}.fsplus-subtitle-tools{padding:8px;gap:7px}.fsplus-subtitle-upload{padding:7px 8px;font-size:10px}}
