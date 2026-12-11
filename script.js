@@ -97,20 +97,6 @@ const SOURCES = [
                 : `https://vidnest.fun/tv/${tmdbId}/${s}/${e}`;
         }
     },
-    {
-        name: 'SmashyStream',
-        getUrl: (imdb, type, s, e) =>
-            type === 'movie'
-                ? `https://embed.smashystream.com/playere.php?imdb=${imdb}`
-                : `https://embed.smashystream.com/playere.php?tvimdb=${imdb}&season=${s}&episode=${e}`
-    },
-    {
-        name: 'NontonGo',
-        getUrl: (imdb, type, s, e) =>
-            type === 'movie'
-                ? `https://nontongo.win/embed/movie/${imdb}`
-                : `https://nontongo.win/embed/tv/${imdb}/${s}/${e}`
-    }
 ];
 
 // ── DOM REFS ─────────────────────────────────────────
