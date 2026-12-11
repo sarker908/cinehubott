@@ -4764,3 +4764,24 @@ html { overflow-x: hidden; }
   .fsplus-volume { width:48px; }
   .fsplus-speed { min-width:53px; height:29px; font-size:11px; }
 }
+
+
+/* FS Plus catalogue */
+.fsplus-toolbar[hidden] { display:none !important; }
+.fsplus-toolbar { margin:0 0 22px; }
+.fsplus-search-wrap { display:flex; align-items:center; gap:12px; width:100%; padding:12px 15px; border:1px solid var(--border,rgba(255,255,255,.1)); border-radius:12px; background:rgba(255,255,255,.035); }
+.fsplus-search-wrap > i { color:var(--muted,#888); }
+.fsplus-search-wrap input { flex:1; min-width:0; border:0; outline:0; color:var(--text,#fff); background:transparent; font:inherit; }
+.fsplus-search-wrap input::placeholder { color:var(--muted,#888); }
+#fsplus-count { color:var(--muted,#999); font-size:11px; white-space:nowrap; }
+.fsplus-nav-btn i { margin-right:5px; }
+.fsplus-catalog-poster { display:flex !important; flex-direction:column; justify-content:flex-end; align-items:flex-start; gap:9px; padding:18px !important; box-sizing:border-box; overflow:hidden; background:radial-gradient(ellipse at 80% 15%,rgba(220,35,48,.24),transparent 48%),linear-gradient(145deg,#202027 0%,#101014 72%) !important; color:#fff; white-space:normal; }
+.fsplus-catalog-poster::before { content:""; position:absolute; inset:12px; border:1px solid rgba(255,255,255,.09); border-radius:5px; pointer-events:none; }
+.fsplus-poster-mark { display:inline-block; color:#ff626b; font-size:10px; font-weight:800; letter-spacing:2px; }
+.fsplus-catalog-poster strong { position:relative; z-index:1; font-size:clamp(17px,2vw,23px); line-height:1.12; overflow-wrap:anywhere; }
+.fsplus-catalog-poster small { color:rgba(255,255,255,.62); font-size:12px; }
+.fsplus-quality-tag { color:#ff7b83 !important; border-color:rgba(255,90,100,.25) !important; }
+.fsplus-detail-panel { padding:28px; min-height:190px; background:#15151b; border-radius:12px; }
+.fsplus-detail-panel h1 { margin:12px 0 8px; font-size:clamp(25px,4vw,42px); }
+.fsplus-detail-panel p { color:var(--muted,#aaa); margin:7px 0; }
+@media (max-width:640px) { .fsplus-search-wrap { flex-wrap:wrap; gap:8px; } #fsplus-count { flex-basis:100%; padding-left:26px; } .fsplus-catalog-poster { padding:12px !important; } }

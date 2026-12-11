@@ -109,6 +109,9 @@ const tvSection       = $('tvshows-section');
 
 // Movie elements
 const movieGrid       = $('movie-grid');
+const fsPlusToolbar   = $('fsplus-toolbar');
+const fsPlusSearchInput = $('fsplus-search');
+const fsPlusCountLabel = $('fsplus-count');
 const movieLoading    = $('movie-loading');
 const movieLoadMore   = $('movie-load-more');
 const movieSearch     = $('movie-search');
@@ -190,6 +193,12 @@ let continueWatching = JSON.parse(localStorage.getItem('ch_continue')  || '[]');
 let currentItem      = null;
 let fsPlusManifestPromise = null; // cached dynamic FS Plus index request
 let fsPlusManifestFetchedAt = 0;
+let fsPlusCatalog = [];
+let fsPlusFiltered = [];
+let fsPlusPage = 1;
+let fsPlusSearchQuery = '';
+let fsPlusCatalogLoaded = false;
+const FSPLUS_PAGE_SIZE = 40;
 
 let progressTimer     = null; // interval driving live watch-progress updates
 let progressStartedAt = null; // Date.now() when the current playback session began
@@ -561,11 +570,13 @@ function setupListeners() {
             $$('[data-movie-endpoint]').forEach(b => b.classList.remove('active'));
             btn.classList.add('active');
             currentMovieEndpoint = btn.dataset.movieEndpoint;
+            if (fsPlusToolbar) fsPlusToolbar.hidden = currentMovieEndpoint !== 'fsplus_catalog';
             moviePage = 1; movieQuery = ''; movieKeywordQuery = ''; movieKeywordQuery = ''; movieFilters = {};
             resetSearchInput(movieSearch, movieSuggEl);
             resetStreamingPlatform(); // curated tabs exit platform/discover mode, same as Reset Filters
             if      (currentMovieEndpoint === 'imdb_top_250')      fetchImdbTop250();
             else if (currentMovieEndpoint === 'superhero_movies')  fetchSuperheroMovies();
+            else if (currentMovieEndpoint === 'fsplus_catalog')    loadFsPlusCatalog();
             else fetchMovies(currentMovieEndpoint);
         });
     });
@@ -587,6 +598,11 @@ function setupListeners() {
     setupSearch(movieSearch, movieSearchBtn, movieSuggEl, movieSearchType, 'movie');
     setupSearch(tvSearch, tvSearchBtn, tvSuggEl, tvSearchType, 'tv');
     setupSearch(navSearchInput, null, navSearchSuggEl, movieSearchType, 'nav');
+    fsPlusSearchInput?.addEventListener('input', () => {
+        fsPlusSearchQuery = fsPlusSearchInput.value.trim();
+        fsPlusPage = 1;
+        renderFsPlusCatalogPage();
+    });
     $('movie-search-clear')?.addEventListener('click', () => resetSearchInput(movieSearch, movieSuggEl));
     $('tv-search-clear')?.addEventListener('click', () => resetSearchInput(tvSearch, tvSuggEl));
     const toggleNavSearch = (focus = true) => {
@@ -1331,6 +1347,7 @@ async function getRandom(type) {
 
 // ── LOAD MORE ─────────────────────────────────────────
 async function loadMoreMovies() {
+    if (currentMovieEndpoint === 'fsplus_catalog') { await loadMoreFsPlusMovies(); return; }
     if (moviePage >= movieTotalPages) return;
     moviePage++;
     movieLoadMore.innerHTML = '<span>Loading…</span>';
@@ -1356,6 +1373,139 @@ async function loadMoreTV() {
     else                                    await fetchTVSorted(currentTvEndpoint, true);
     tvLoadMore.innerHTML = '<span>Load More</span><i class="fas fa-chevron-down"></i>';
     tvLoadMore.disabled = false;
+}
+
+// ── FS PLUS MOVIE CATALOGUE ──────────────────────────
+function getFsPlusCatalogInfo(file) {
+    const parts = String(file.path || '').split('/').filter(Boolean);
+    const folder = parts.length > 1 ? parts[parts.length - 2] : (file.title || 'Untitled');
+    const match = folder.match(/^(.*?)(?:\s*\((18\d{2}|19\d{2}|20\d{2})\))?$/);
+    const title = (match?.[1] || folder || file.title || 'Untitled').trim();
+    const folderYear = match?.[2] || '';
+    const fallbackYear = Number(file.year);
+    const year = folderYear || (fallbackYear >= 1870 && fallbackYear <= new Date().getFullYear() + 1 ? String(fallbackYear) : '');
+    const filename = parts[parts.length - 1] || file.filename || '';
+    const qualityMatch = filename.match(/(2160p|4k|1080p|720p|480p|360p)/i);
+    const quality = qualityMatch ? qualityMatch[1].toUpperCase() : 'FILE';
+    const language = parts[1] || 'Other';
+    return { title, year, quality, language };
+}
+function fsPlusQualityRank(file) {
+    const name = String(file.filename || file.path || '');
+    if (/2160p|4k/i.test(name)) return 5;
+    if (/1080p/i.test(name)) return 4;
+    if (/720p/i.test(name)) return 3;
+    if (/480p/i.test(name)) return 2;
+    if (/360p/i.test(name)) return 1;
+    return 0;
+}
+async function loadFsPlusCatalog() {
+    if (fsPlusToolbar) fsPlusToolbar.hidden = false;
+    if (fsPlusSearchInput) fsPlusSearchInput.value = '';
+    fsPlusSearchQuery = '';
+    fsPlusPage = 1;
+    showLoading(movieLoading, movieGrid);
+    if (fsPlusCountLabel) fsPlusCountLabel.textContent = 'Loading FS Plus library…';
+    try {
+        if (!fsPlusCatalogLoaded) {
+            const manifest = await loadFsPlusManifest();
+            const grouped = new Map();
+            (manifest.movies || []).forEach(file => {
+                const info = getFsPlusCatalogInfo(file);
+                const key = normalizeFsPlusTitle(info.title) + '|' + info.year;
+                if (!grouped.has(key)) grouped.set(key, { key, title: info.title, year: info.year, languages: [], variants: [] });
+                const entry = grouped.get(key);
+                if (!entry.languages.includes(info.language)) entry.languages.push(info.language);
+                entry.variants.push({ ...file, ...info });
+            });
+            fsPlusCatalog = [...grouped.values()].map(item => {
+                item.variants.sort((a, b) => fsPlusQualityRank(b) - fsPlusQualityRank(a));
+                item.bestFile = item.variants[0];
+                item.qualities = [...new Set(item.variants.map(file => file.quality))];
+                return item;
+            }).sort((a, b) => a.title.localeCompare(b.title));
+            fsPlusCatalogLoaded = true;
+        }
+        renderFsPlusCatalogPage();
+    } catch (error) {
+        console.error('FS Plus catalogue failed to load:', error);
+        movieGrid.innerHTML = emptyState('FS Plus library could not be loaded.', 'fas fa-exclamation-triangle', 'Please try again in a moment.');
+        if (fsPlusCountLabel) fsPlusCountLabel.textContent = 'Library unavailable';
+        movieLoadMore.style.display = 'none';
+        notify('Could not load the FS Plus movie catalogue', 'error');
+    } finally { hideLoading(movieLoading, movieGrid); }
+}
+function renderFsPlusCatalogPage() {
+    if (!fsPlusCatalogLoaded) return;
+    const query = normalizeFsPlusTitle(fsPlusSearchQuery);
+    fsPlusFiltered = query ? fsPlusCatalog.filter(item =>
+        normalizeFsPlusTitle([item.title, item.year, ...item.languages].join(' ')).includes(query)
+    ) : fsPlusCatalog;
+    const totalPages = Math.max(1, Math.ceil(fsPlusFiltered.length / FSPLUS_PAGE_SIZE));
+    fsPlusPage = Math.min(Math.max(1, fsPlusPage), totalPages);
+    const visibleCount = Math.min(fsPlusPage * FSPLUS_PAGE_SIZE, fsPlusFiltered.length);
+    movieGrid.innerHTML = '';
+    const fragment = document.createDocumentFragment();
+    fsPlusFiltered.slice(0, visibleCount).forEach(item => fragment.appendChild(createFsPlusCatalogCard(item)));
+    movieGrid.appendChild(fragment);
+    if (!visibleCount) movieGrid.innerHTML = emptyState('No FS Plus movies found.', 'fas fa-search', 'Try another title or year.');
+    moviePage = fsPlusPage;
+    movieTotalPages = totalPages;
+    movieLoadMore.style.display = visibleCount < fsPlusFiltered.length ? 'block' : 'none';
+    if (fsPlusCountLabel) fsPlusCountLabel.textContent = query
+        ? `Showing ${visibleCount.toLocaleString()} of ${fsPlusFiltered.length.toLocaleString()} matches · ${fsPlusCatalog.length.toLocaleString()} titles total`
+        : `${fsPlusCatalog.length.toLocaleString()} titles · 12,884 scanned video files`;
+}
+async function loadMoreFsPlusMovies() {
+    if (fsPlusPage >= Math.ceil(fsPlusFiltered.length / FSPLUS_PAGE_SIZE)) return;
+    fsPlusPage++;
+    movieLoadMore.innerHTML = '<span>Loading…</span>';
+    movieLoadMore.disabled = true;
+    renderFsPlusCatalogPage();
+    movieLoadMore.innerHTML = '<span>Load More</span><i class="fas fa-chevron-down"></i>';
+    movieLoadMore.disabled = false;
+}
+function createFsPlusCatalogCard(item) {
+    const card = document.createElement('div');
+    card.className = 'content-card fsplus-catalog-card';
+    const year = item.year || 'Year unknown';
+    const languages = item.languages.slice(0, 2).join(' / ');
+    const quality = item.bestFile?.quality || 'FILE';
+    const versionCount = item.variants.length;
+    card.innerHTML = `
+        <div class="poster fsplus-catalog-poster">
+            <span class="fsplus-poster-mark">FS PLUS</span>
+            <strong>${escHtml(item.title)}</strong><small>${escHtml(year)}</small>
+        </div>
+        <div class="card-info">
+            <div class="card-title" title="${escAttr(item.title)}">${escHtml(item.title)}</div>
+            <div class="card-meta"><span class="card-year">${escHtml(year)}</span><span class="card-rating"><i class="fas fa-play-circle"></i> Direct</span></div>
+            <div class="card-lang"><i class="fas fa-globe"></i> ${escHtml(languages || 'FS Plus')}</div>
+            <div class="card-genres"><span class="genre-tag fsplus-quality-tag">${escHtml(quality)}</span>${versionCount > 1 ? `<span class="genre-tag">${versionCount} files</span>` : ''}</div>
+        </div>
+        <div class="card-actions"><button class="btn-watch fsplus-play-btn" type="button"><i class="fas fa-play"></i> Play</button></div>`;
+    const play = () => playFsPlusCatalogItem(item);
+    card.addEventListener('click', event => { if (!event.target.closest('button')) play(); });
+    card.querySelector('.fsplus-play-btn').addEventListener('click', event => { event.stopPropagation(); play(); });
+    return card;
+}
+function playFsPlusCatalogItem(item) {
+    if (!item?.bestFile?.url) { notify('No playable FS Plus file was found for this title.', 'error'); return; }
+    resetPlaybackForNewTitle();
+    openStreamingModal();
+    currentItem = {
+        id: 'fsplus-' + item.key, title: item.title, original_title: item.title,
+        media_type: 'movie', release_date: item.year ? item.year + '-01-01' : '',
+        imdb_id: null, runtimeMin: 100, progress: 0, lastSource: 'FS Plus'
+    };
+    streamingInfo.innerHTML = `
+        <div class="fsplus-detail-panel"><span class="fsplus-poster-mark">FS PLUS LIBRARY</span>
+            <h1>${escHtml(item.title)}</h1>
+            <p>${escHtml(item.year || 'Release year unavailable')} · ${escHtml(item.languages.join(', '))}</p>
+            <p>Playing the best available file: <strong>${escHtml(item.bestFile.quality)}</strong></p>
+        </div>`;
+    if (playbackTitleLabel) playbackTitleLabel.textContent = item.title;
+    playFsPlusFile(item.bestFile, null);
 }
 
 // ── RENDER CARDS ─────────────────────────────────────
@@ -2378,7 +2528,7 @@ function playFsPlusFile(file, fallbackId) {
     activeSourceName.textContent = 'FS Plus';
     if (activeQuality) activeQuality.textContent = '';
     itemAtStart.lastSource = 'FS Plus';
-    saveContinue(itemAtStart, 'FS Plus');
+    if (!String(itemAtStart.id).startsWith('fsplus-')) saveContinue(itemAtStart, 'FS Plus');
     startProgressTracking();
     video.play().catch(() => {});
     return true;
