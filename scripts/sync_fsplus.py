@@ -97,6 +97,8 @@ def parse_episode(relative_parts, filename):
         show_name = relative_parts[0]
     else:
         show_name = title_from_filename(filename)[0]
+    show_name = re.sub(r"(?i)[ ._-]*S\d{1,2}$", "", show_name).strip(" -_.")
+    show_name = re.sub(r"(?i)[ ._-]*Season[ ._-]*\d+$", "", show_name).strip(" -_.")
     episode_title, _ = title_from_filename(filename)
     episode_title = re.sub(r"(?i)\bS\d{1,2}[ ._-]*E\d{1,3}\b", "", episode_title).strip(" -_.")
     return {"show": show_name, "season": season, "episode": episode, "episodeTitle": episode_title}
