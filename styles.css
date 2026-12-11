@@ -4885,3 +4885,11 @@ html { overflow-x: hidden; }
   .fsplus-volume { width:34px; }
   .fsplus-subtitle-select { width:72px; }
 }
+
+
+/* CineHub player seek progress and download control */
+.fsplus-seek {
+  background:linear-gradient(to right,#e50914 0%,#e50914 0%,rgba(255,255,255,.24) 0%,rgba(255,255,255,.24) 100%);
+}
+.fsplus-download { color:#f5f5f5; }
+.fsplus-download:hover { background:rgba(229,9,20,.18); color:#ff525b; }
