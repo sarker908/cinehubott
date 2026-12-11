@@ -2412,8 +2412,13 @@ function playFsPlusFile(file, fallbackId) {
                     <button class="fsplus-control-btn fsplus-play" type="button" aria-label="Play"><i class="fas fa-play"></i></button>
                     <span class="fsplus-time"><span class="fsplus-current-time">0:00</span><span class="fsplus-time-divider"> / </span><span class="fsplus-duration">0:00</span></span>
                     <div class="fsplus-volume-group">
-                        <button class="fsplus-control-btn fsplus-mute" type="button" aria-label="Mute"><i class="fas fa-volume-up"></i></button>
                         <input class="fsplus-volume" type="range" min="0" max="1" value="1" step="0.05" aria-label="Volume">
+                        <button class="fsplus-control-btn fsplus-mute" type="button" aria-label="Mute"><i class="fas fa-volume-up"></i></button>
+                    </div>
+                    <div class="fsplus-subtitle-group">
+                        <select class="fsplus-subtitle-select" aria-label="Subtitle track"><option value="">Subtitles off</option></select>
+                        <label class="fsplus-control-btn fsplus-subtitle-file" title="Load subtitle file" aria-label="Load subtitle file"><i class="fas fa-file-upload"></i><input class="fsplus-subtitle-input" type="file" accept=".srt,.vtt,text/vtt,application/x-subrip" multiple></label>
+                        <label class="fsplus-control-btn fsplus-subtitle-folder" title="Load subtitle folder" aria-label="Load subtitle folder"><i class="fas fa-folder-open"></i><input class="fsplus-subtitle-folder-input" type="file" accept=".srt,.vtt,text/vtt,application/x-subrip" webkitdirectory directory multiple></label>
                     </div>
                     <select class="fsplus-speed" aria-label="Playback speed">
                         <option value="0.5">0.5×</option><option value="0.75">0.75×</option>
@@ -2435,6 +2440,10 @@ function playFsPlusFile(file, fallbackId) {
     const muteBtn = playerIframeWrap.querySelector('.fsplus-mute');
     const speed = playerIframeWrap.querySelector('.fsplus-speed');
     const fullscreenBtn = playerIframeWrap.querySelector('.fsplus-fullscreen');
+    const subtitleSelect = playerIframeWrap.querySelector('.fsplus-subtitle-select');
+    const subtitleInput = playerIframeWrap.querySelector('.fsplus-subtitle-input');
+    const subtitleFolderInput = playerIframeWrap.querySelector('.fsplus-subtitle-folder-input');
+    const subtitleTrackUrls = [];
     let fallbackStarted = false;
 
     const syncPlayButton = () => {
@@ -2448,7 +2457,9 @@ function playFsPlusFile(file, fallbackId) {
             ? '<i class="fas fa-volume-mute"></i>'
             : video.volume < 0.5 ? '<i class="fas fa-volume-down"></i>' : '<i class="fas fa-volume-up"></i>';
         muteBtn.setAttribute('aria-label', muted ? 'Unmute' : 'Mute');
+        muteBtn.title = muted ? 'Unmute' : 'Mute';
     };
+    syncVolumeSlider();
 
     playBtn.addEventListener('click', () => video.paused ? video.play().catch(() => {}) : video.pause());
     video.addEventListener('click', () => video.paused ? video.play().catch(() => {}) : video.pause());
@@ -2467,14 +2478,92 @@ function playFsPlusFile(file, fallbackId) {
     seek.addEventListener('input', () => {
         if (Number.isFinite(video.duration)) video.currentTime = Number(seek.value) / 10;
     });
+    const syncVolumeSlider = () => {
+        const pct = Math.round(video.volume * 100);
+        volume.style.background = `linear-gradient(to right,#e50914 0%,#e50914 ${pct}%,rgba(255,255,255,.24) ${pct}%,rgba(255,255,255,.24) 100%)`;
+    };
     volume.addEventListener('input', () => {
         video.volume = Number(volume.value);
         video.muted = video.volume === 0;
         syncVolumeButton();
+        syncVolumeSlider();
     });
     muteBtn.addEventListener('click', () => {
-        video.muted = !video.muted;
+        if (video.muted || video.volume === 0) {
+            video.muted = false;
+            if (video.volume === 0) video.volume = 0.65;
+            volume.value = String(video.volume);
+        } else {
+            video.muted = true;
+        }
         syncVolumeButton();
+        syncVolumeSlider();
+    });
+
+    const toWebVtt = (raw, isVtt) => {
+        let text = raw.replace(/^\\uFEFF/, '').replace(/\\r\\n?/g, '\\n').trim();
+        if (isVtt) return text.startsWith('WEBVTT') ? text : 'WEBVTT\\n\\n' + text;
+        text = text.replace(/(\\d{2}:\\d{2}:\\d{2}),(\\d{3})/g, '$1.$2');
+        return 'WEBVTT\\n\\n' + text;
+    };
+    const addSubtitleFiles = async files => {
+        const validFiles = Array.from(files || []).filter(file => /\\.(srt|vtt)$/i.test(file.name));
+        if (!validFiles.length) {
+            notify('Choose an .srt or .vtt subtitle file.', 'warning');
+            return;
+        }
+        const existing = new Set(Array.from(subtitleSelect.options).map(option => option.textContent.toLowerCase()));
+        const mediaName = (file.url.split('/').pop() || '').split('?')[0].replace(/%20/g, ' ').toLowerCase();
+        const titleKey = (itemAtStart.title || itemAtStart.name || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+        let added = 0;
+        for (const subtitleFile of validFiles) {
+            if (existing.has(subtitleFile.name.toLowerCase())) continue;
+            try {
+                const raw = await subtitleFile.text();
+                const vtt = toWebVtt(raw, /\\.vtt$/i.test(subtitleFile.name));
+                const blobUrl = URL.createObjectURL(new Blob([vtt], {type:'text/vtt;charset=utf-8'}));
+                subtitleTrackUrls.push(blobUrl);
+                const track = document.createElement('track');
+                track.kind = 'subtitles';
+                track.label = subtitleFile.name;
+                track.srclang = 'und';
+                track.src = blobUrl;
+                video.appendChild(track);
+                const option = document.createElement('option');
+                option.value = String(subtitleSelect.options.length);
+                option.textContent = subtitleFile.name;
+                subtitleSelect.appendChild(option);
+                const subtitleKey = subtitleFile.name.toLowerCase().replace(/[^a-z0-9]+/g, '');
+                if (mediaName.includes(subtitleKey) || (titleKey && subtitleKey.includes(titleKey))) option.dataset.match = '1';
+                added++;
+            } catch (error) {
+                console.warn('Could not read subtitle file:', subtitleFile.name, error);
+            }
+        }
+        if (added) {
+            const options = Array.from(subtitleSelect.options);
+            const best = options.findIndex(option => option.dataset.match === '1');
+            subtitleSelect.value = String(best > 0 ? best : subtitleSelect.options.length - 1);
+            subtitleSelect.dispatchEvent(new Event('change'));
+            notify(`${added} subtitle file(s) loaded.`, 'success');
+        } else {
+            notify('No new subtitle files were loaded.', 'warning');
+        }
+    };
+    subtitleSelect.addEventListener('change', () => {
+        Array.from(video.textTracks).forEach(track => { track.mode = 'disabled'; });
+        const selectedIndex = Number(subtitleSelect.value);
+        if (subtitleSelect.value !== '' && Number.isInteger(selectedIndex) && video.textTracks[selectedIndex]) {
+            video.textTracks[selectedIndex].mode = 'showing';
+        }
+    });
+    subtitleInput.addEventListener('change', event => {
+        addSubtitleFiles(event.target.files);
+        event.target.value = '';
+    });
+    subtitleFolderInput.addEventListener('change', event => {
+        addSubtitleFiles(event.target.files);
+        event.target.value = '';
     });
     speed.addEventListener('change', () => { video.playbackRate = Number(speed.value); });
     fullscreenBtn.addEventListener('click', async () => {
