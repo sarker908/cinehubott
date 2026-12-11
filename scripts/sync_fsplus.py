@@ -59,7 +59,7 @@ def clean_url(current, href):
         return None
     if "/_h5ai/" in parts.path:
         return None
-    return target.split("#", 1)[0]
+    return target.split("?", 1)[0].split("#", 1)[0]
 
 def title_from_filename(filename):
     stem = re.sub(r"\.[^.]+$", "", filename)
@@ -179,6 +179,10 @@ def main():
 
     if not movie_files and not episode_files:
         raise RuntimeError("FS Plus scan returned no media files; preserving the previous index")
+    if queue or len(visited) >= MAX_PAGES:
+        raise RuntimeError("FS Plus scan reached its directory limit; preserving the previous index")
+    if len(visited) and len(errors) / len(visited) > 0.15:
+        raise RuntimeError("Too many FS Plus directory errors; preserving the previous index")
 
     def unique(items, key):
         seen, result = set(), []
