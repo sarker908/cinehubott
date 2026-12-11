@@ -2265,7 +2265,7 @@ function playFsPlusFile(file, fallbackId) {
         fallbackStarted = true;
         playerIframeWrap.innerHTML = '';
         notify('This FS Plus file cannot play in your browser. Trying Source 1…', 'warning');
-        if (SOURCES[0] && (itemAtStart.imdb_id || itemAtStart.media_type === 'movie')) {
+        if (SOURCES[0] && itemAtStart.imdb_id) {
             playSource(SOURCES[0], fallbackId || itemAtStart.id, true);
         } else {
             notify('No compatible FS Plus file or fallback source was found.', 'error');
@@ -2294,8 +2294,8 @@ async function playDefaultPlayback(tmdbId, autoLoad = true) {
         console.warn('FS Plus lookup failed; using Source 1', error);
     }
     if (currentItem !== itemAtStart) return;
-    if (SOURCES[0]) playSource(SOURCES[0], tmdbId || itemAtStart.id, autoLoad);
-    else notify('No matching FS Plus file or fallback source is available.', 'error');
+    if (SOURCES[0] && itemAtStart.imdb_id) playSource(SOURCES[0], tmdbId || itemAtStart.id, autoLoad);
+    else notify('No matching FS Plus file or IMDb-based fallback source is available.', 'error');
 }
 
 
