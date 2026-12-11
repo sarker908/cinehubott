@@ -3457,3 +3457,157 @@ function escAttr(str) {
 
 // ── START ─────────────────────────────────────────────
 document.addEventListener('DOMContentLoaded', init);
+
+// ── CineHub Video.js integration (open-source player) ──
+// Video.js 8 provides the playback UI; FS Plus URLs and the existing
+// Source 1 fallback remain unchanged.
+let fsPlusVideoJsPlayer = null;
+let fsPlusSubtitleObjectUrls = [];
+
+function disposeFsPlusVideoJsPlayer() {
+    if (fsPlusVideoJsPlayer) {
+        try { fsPlusVideoJsPlayer.pause(); } catch (_) {}
+        try { fsPlusVideoJsPlayer.dispose(); } catch (_) {}
+        fsPlusVideoJsPlayer = null;
+    }
+    fsPlusSubtitleObjectUrls.forEach(url => URL.revokeObjectURL(url));
+    fsPlusSubtitleObjectUrls = [];
+}
+
+function playFsPlusFile(file, fallbackId) {
+    if (!currentItem || !file?.url) return false;
+    if (typeof window.videojs !== 'function') {
+        notify('The video player library is still loading. Please try again.', 'warning');
+        return false;
+    }
+
+    const itemAtStart = currentItem;
+    disposeFsPlusVideoJsPlayer();
+    activePlaybackMode = 'fsplus';
+    activeEmbeddedSource = null;
+    openPlaybackLayer();
+    playerWrap.style.display = 'block';
+
+    playerIframeWrap.innerHTML =
+        '<div class="fsplus-videojs-shell">' +
+          '<video id="fsplus-videojs-player" class="video-js vjs-big-play-centered" controls playsinline preload="auto" tabindex="0" aria-label="CineHub video player"></video>' +
+          '<div class="fsplus-subtitle-tools"><span>Subtitles</span>' +
+            '<label class="fsplus-subtitle-upload">Load files<input class="fsplus-subtitle-input" type="file" accept=".srt,.vtt,text/vtt,application/x-subrip" multiple></label>' +
+            '<label class="fsplus-subtitle-upload">Load folder<input class="fsplus-subtitle-folder-input" type="file" accept=".srt,.vtt,text/vtt,application/x-subrip" webkitdirectory directory multiple></label>' +
+          '</div>' +
+        '</div>';
+
+    const videoElement = playerIframeWrap.querySelector('#fsplus-videojs-player');
+    const player = window.videojs(videoElement, {
+        controls: true,
+        autoplay: false,
+        preload: 'auto',
+        fluid: true,
+        responsive: true,
+        aspectRatio: '16:9',
+        playsinline: true,
+        playbackRates: [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2],
+        controlBar: {
+            children: [
+                'playToggle', 'volumePanel', 'currentTimeDisplay', 'timeDivider',
+                'durationDisplay', 'progressControl', 'playbackRateMenuButton',
+                'audioTrackButton', 'subsCapsButton', 'pictureInPictureToggle',
+                'fullscreenToggle'
+            ]
+        }
+    });
+    fsPlusVideoJsPlayer = player;
+
+    const extension = (() => {
+        try { return new URL(file.url).pathname.split('.').pop().toLowerCase(); }
+        catch (_) { return 'mp4'; }
+    })();
+    const mimeTypes = {
+        mp4: 'video/mp4', m4v: 'video/mp4', webm: 'video/webm',
+        mov: 'video/quicktime', m3u8: 'application/x-mpegURL',
+        mpd: 'application/dash+xml'
+    };
+
+    const toWebVtt = (raw, isVtt) => {
+        let text = raw.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').trim();
+        if (isVtt) return text.startsWith('WEBVTT') ? text : 'WEBVTT\n\n' + text;
+        text = text.replace(/(\d{2}:\d{2}:\d{2}),(\d{3})/g, '$1.$2');
+        return 'WEBVTT\n\n' + text;
+    };
+
+    const addSubtitleFiles = async files => {
+        const validFiles = Array.from(files || []).filter(item => /\.(srt|vtt)$/i.test(item.name));
+        if (!validFiles.length) {
+            notify('Choose an .srt or .vtt subtitle file.', 'warning');
+            return;
+        }
+        const existing = new Set(
+            Array.from(player.remoteTextTracks()).map(track => String(track.label || '').toLowerCase())
+        );
+        let added = 0;
+        for (const subtitleFile of validFiles) {
+            if (existing.has(subtitleFile.name.toLowerCase())) continue;
+            try {
+                const raw = await subtitleFile.text();
+                const vtt = toWebVtt(raw, /\.vtt$/i.test(subtitleFile.name));
+                const objectUrl = URL.createObjectURL(new Blob([vtt], { type: 'text/vtt;charset=utf-8' }));
+                fsPlusSubtitleObjectUrls.push(objectUrl);
+                player.addRemoteTextTrack({
+                    kind: 'subtitles', label: subtitleFile.name,
+                    srclang: 'und', src: objectUrl
+                }, false);
+                existing.add(subtitleFile.name.toLowerCase());
+                added++;
+            } catch (error) {
+                console.warn('Could not add subtitle file:', subtitleFile.name, error);
+            }
+        }
+        if (added) notify(added + ' subtitle file(s) loaded. Use the CC menu to select one.', 'success');
+        else notify('No new subtitle files were loaded.', 'info');
+    };
+
+    playerIframeWrap.querySelector('.fsplus-subtitle-input').addEventListener('change', event => {
+        addSubtitleFiles(event.target.files);
+        event.target.value = '';
+    });
+    playerIframeWrap.querySelector('.fsplus-subtitle-folder-input').addEventListener('change', event => {
+        addSubtitleFiles(event.target.files);
+        event.target.value = '';
+    });
+
+    let fallbackStarted = false;
+    player.on('error', () => {
+        if (fallbackStarted || currentItem !== itemAtStart) return;
+        fallbackStarted = true;
+        console.warn('FS Plus Video.js playback error:', player.error());
+        disposeFsPlusVideoJsPlayer();
+        playerIframeWrap.innerHTML = '';
+        if (SOURCES[0] && itemAtStart.imdb_id) {
+            notify('This FS Plus file could not be played. Trying Source 1…', 'warning');
+            playSource(SOURCES[0], fallbackId || itemAtStart.id, true);
+        } else {
+            notify('This FS Plus file could not be played in this browser.', 'error');
+        }
+    });
+
+    player.src({ src: file.url, type: mimeTypes[extension] || 'video/mp4' });
+    nowPlayingLabel.textContent = itemAtStart.title || itemAtStart.name || 'Now Playing';
+    activeSourceName.textContent = 'FS Plus';
+    if (activeQuality) activeQuality.textContent = '';
+    itemAtStart.lastSource = 'FS Plus';
+    if (!String(itemAtStart.id).startsWith('fsplus-')) saveContinue(itemAtStart, 'FS Plus');
+    startProgressTracking();
+
+    // Call play from the click path; if the browser blocks it, controls remain available.
+    const playRequest = player.play();
+    if (playRequest && typeof playRequest.catch === 'function') playRequest.catch(() => {});
+    return true;
+}
+
+const originalStopStreamingForVideoJs = window.stopStreaming;
+window.stopStreaming = function() {
+    disposeFsPlusVideoJsPlayer();
+    if (typeof originalStopStreamingForVideoJs === 'function') {
+        originalStopStreamingForVideoJs();
+    }
+};
