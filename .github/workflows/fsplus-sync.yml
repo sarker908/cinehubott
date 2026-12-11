@@ -1,0 +1,38 @@
+name: Sync FS Plus media index
+
+on:
+  schedule:
+    - cron: "17 */12 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fsplus-index-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out CineHub
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Scan FS Plus directories
+        run: python scripts/sync_fsplus.py
+      - name: Commit updated index
+        run: |
+          if git diff --quiet -- data/fsplus.json; then
+            echo "FS Plus index is unchanged."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/fsplus.json
+          git commit -m "chore: sync FS Plus media index"
+          git push
