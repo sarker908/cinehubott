@@ -4775,7 +4775,7 @@ html { overflow-x: hidden; }
 .fsplus-search-wrap input::placeholder { color:var(--muted,#888); }
 #fsplus-count { color:var(--muted,#999); font-size:11px; white-space:nowrap; }
 .fsplus-nav-btn i { margin-right:5px; }
-.fsplus-catalog-poster { display:flex !important; flex-direction:column; justify-content:flex-end; align-items:flex-start; gap:9px; padding:18px !important; box-sizing:border-box; overflow:hidden; background:radial-gradient(ellipse at 80% 15%,rgba(220,35,48,.24),transparent 48%),linear-gradient(145deg,#202027 0%,#101014 72%) !important; color:#fff; white-space:normal; }
+.fsplus-catalog-poster { position:relative; display:flex !important; flex-direction:column; justify-content:flex-end; align-items:flex-start; gap:9px; padding:18px !important; box-sizing:border-box; overflow:hidden; background:radial-gradient(ellipse at 80% 15%,rgba(220,35,48,.24),transparent 48%),linear-gradient(145deg,#202027 0%,#101014 72%) !important; color:#fff; white-space:normal; }
 .fsplus-catalog-poster::before { content:""; position:absolute; inset:12px; border:1px solid rgba(255,255,255,.09); border-radius:5px; pointer-events:none; }
 .fsplus-poster-mark { display:inline-block; color:#ff626b; font-size:10px; font-weight:800; letter-spacing:2px; }
 .fsplus-catalog-poster strong { position:relative; z-index:1; font-size:clamp(17px,2vw,23px); line-height:1.12; overflow-wrap:anywhere; }
