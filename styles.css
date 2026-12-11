@@ -4895,20 +4895,17 @@ html { overflow-x: hidden; }
 .fsplus-download:hover { background:rgba(229,9,20,.18); color:#ff525b; }
 
 
-
-/* ArtPlayer skin and responsive FS Plus player layout */
-.fsplus-artplayer-shell{width:100%;max-width:100%;overflow:visible;background:#000}
-.fsplus-artplayer-shell .artplayer-app{width:100%;height:auto;aspect-ratio:16/9;max-height:min(78vh,900px);background:#000;border-radius:10px;overflow:hidden;--art-theme:#c8102e}
-.fsplus-artplayer-shell .art-video-player{width:100%!important;height:100%!important;font-family:'DM Sans',sans-serif;--art-theme:#c8102e}
-.fsplus-artplayer-shell .art-video-player .art-bottom{background:linear-gradient(180deg,transparent,rgba(0,0,0,.82))}
-.fsplus-art-tools{display:flex;align-items:center;flex-wrap:wrap;gap:9px;padding:10px 12px;border:1px solid rgba(255,255,255,.09);border-top:0;border-radius:0 0 10px 10px;background:#101015;color:#eee;font:500 11px 'DM Sans',sans-serif}
-.fsplus-art-tool,.fsplus-art-download{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:34px;padding:7px 10px;border:1px solid rgba(255,255,255,.14);border-radius:7px;background:rgba(255,255,255,.045);color:#eee;cursor:pointer}
-.fsplus-art-tool:hover,.fsplus-art-download:hover{border-color:rgba(200,16,46,.7);background:rgba(200,16,46,.14)}
-.fsplus-art-tool input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
-.fsplus-art-subtitle-select{min-width:150px;max-width:42vw;min-height:34px;padding:0 9px;border:1px solid rgba(255,255,255,.14);border-radius:7px;outline:none;background:#17181d;color:#eee;font:500 11px 'DM Sans',sans-serif}
-.fsplus-art-subtitle-select:focus{border-color:#c8102e}
-.fsplus-art-download{font:600 11px 'DM Sans',sans-serif}
-#player-iframe-wrap:has(.fsplus-artplayer-shell){height:auto!important;min-height:0!important;max-height:none!important;aspect-ratio:auto!important;overflow:visible!important}
-.player-iframe-wrap-outer:has(.fsplus-artplayer-shell){height:auto;overflow:visible}
-@media(max-width:700px){.fsplus-artplayer-shell .artplayer-app{max-height:min(68vh,600px);border-radius:7px}.fsplus-art-tools{gap:7px;padding:8px}.fsplus-art-tool,.fsplus-art-download{min-height:32px;padding:6px 8px;font-size:10px}.fsplus-art-subtitle-select{min-width:120px;max-width:48vw;min-height:32px}}
-@media(max-height:520px){.fsplus-artplayer-shell .artplayer-app{max-height:58vh}}
+/* CineHub Video.js player skin */
+.fsplus-videojs-shell{width:100%;max-width:100%;background:#000}
+.fsplus-videojs-shell .video-js{width:100%;height:auto;padding-top:56.25%;background:#000;font-family:'DM Sans',sans-serif}
+.fsplus-videojs-shell .vjs-tech{object-fit:contain}
+.fsplus-videojs-shell .vjs-control-bar{background:linear-gradient(180deg,rgba(10,10,14,.82),rgba(5,5,8,.98));height:3.2em}
+.fsplus-videojs-shell .vjs-play-progress,.fsplus-videojs-shell .vjs-volume-level,.fsplus-videojs-shell .vjs-slider-bar{background:#c8102e}
+.fsplus-videojs-shell .vjs-big-play-button{left:50%;top:50%;transform:translate(-50%,-50%);width:2.6em;height:2.6em;border:1px solid rgba(255,255,255,.72);border-radius:50%;background:rgba(200,16,46,.9);line-height:2.5em}
+.fsplus-videojs-shell .vjs-big-play-button:hover{background:#e8304a}
+.fsplus-videojs-shell .vjs-menu-button-popup .vjs-menu .vjs-menu-content{background:rgba(12,12,16,.97)}
+.fsplus-subtitle-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 12px;background:#101015;border-top:1px solid rgba(255,255,255,.08);color:#aaa;font-size:11px}
+.fsplus-subtitle-upload{display:inline-flex;align-items:center;gap:6px;padding:7px 10px;border:1px solid rgba(255,255,255,.14);border-radius:6px;color:#eee;cursor:pointer}
+.fsplus-subtitle-upload:hover{border-color:#c8102e}
+.fsplus-subtitle-upload input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+@media(max-width:600px){.fsplus-videojs-shell .video-js{padding-top:56.25%}.fsplus-videojs-shell .vjs-control-bar{height:3.5em}.fsplus-subtitle-tools{padding:8px;gap:7px}.fsplus-subtitle-upload{padding:7px 8px;font-size:10px}}
