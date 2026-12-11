@@ -2394,7 +2394,7 @@ function formatFsPlusTime(seconds) {
         : `${minutes}:${String(secs).padStart(2, '0')}`;
 }
 
-function playFsPlusFile(file, fallbackId) {
+function playFsPlusFileNativeFallback(file, fallbackId) {
     if (!currentItem || !file?.url) return false;
     const itemAtStart = currentItem;
     activePlaybackMode = 'fsplus';
@@ -3477,8 +3477,8 @@ function disposeFsPlusArtPlayer() {
 function playFsPlusFile(file, fallbackId) {
     if (!currentItem || !file?.url) return false;
     if (typeof window.Artplayer !== 'function') {
-        notify('ArtPlayer is still loading. Please try again.', 'warning');
-        return false;
+        console.warn('ArtPlayer CDN unavailable; using native FS Plus player.');
+        return playFsPlusFileNativeFallback(file, fallbackId);
     }
 
     const itemAtStart = currentItem;
