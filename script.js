@@ -3551,13 +3551,12 @@ function playFsPlusFile(file, fallbackId) {
         fastForward: true,
         theme: '#c8102e',
         lang: 'en',
+        autoPlayback: false,
         moreVideoAttr: {
             preload: 'auto',
             playsinline: true,
             controls: false
         }
-    
-        autoPlayback: false
         });
     } catch (error) {
         console.error('ArtPlayer initialization failed; using native FS Plus player:', error);
