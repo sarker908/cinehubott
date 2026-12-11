@@ -202,6 +202,8 @@ let tvPage    = 1, tvTotalPages    = 1, tvResults    = [], tvQuery    = '', tvKe
 let watchlist        = JSON.parse(localStorage.getItem('ch_watchlist') || '[]');
 let continueWatching = JSON.parse(localStorage.getItem('ch_continue')  || '[]');
 let currentItem      = null;
+let fsPlusManifestPromise = null; // cached dynamic FS Plus index request
+
 let progressTimer     = null; // interval driving live watch-progress updates
 let progressStartedAt = null; // Date.now() when the current playback session began
 let progressBaseMin   = 0;    // minutes-in already "banked" (from resume point) when this session started
@@ -691,8 +693,8 @@ function setupListeners() {
     streamingInfo?.addEventListener('click', async event => {
         const play = event.target.closest('[data-movie-detail-play]');
         if (play) {
-            if (currentItem?.media_type === 'movie' && SOURCES[0]) {
-                playSource(SOURCES[0], currentItem.id, true);
+            if (currentItem?.media_type === 'movie') {
+                playDefaultPlayback(currentItem.id, true);
             }
             return;
         }
@@ -1832,13 +1834,15 @@ async function loadEpisode(showId, imdb, season, episode, savedSource = null, au
         // update-in-place, don't reload the whole website / bounce back to details (rule #16)
         // Keep the player layer open while moving between episodes.
         // Reuse the selected embedded provider when possible.
-        if (autoPlayFirstSource && imdb && SOURCES[0]) {
-            playSource(SOURCES[0], showId, true);
+        if (autoPlayFirstSource) {
+            await playDefaultPlayback(showId, true);
             episodeNavBar.style.display = 'flex';
         } else if (wasPlaybackOpen) {
             openPlaybackLayer();
             episodeNavBar.style.display = 'flex';
-            if (previousPlaybackMode === 'embedded' && previousEmbeddedSource) {
+            if (previousPlaybackMode === 'fsplus') {
+                await playDefaultPlayback(showId, true);
+            } else if (previousPlaybackMode === 'embedded' && previousEmbeddedSource) {
                 playSource(previousEmbeddedSource, showId);
             }
         }
@@ -2166,6 +2170,134 @@ window.loadPendingSource = function() {
     startProgressTracking();
     pendingPlayback = null;
 };
+
+
+// ── FS PLUS DIRECT PLAYBACK ──────────────────────────
+// FS Plus is the preferred provider. It is intentionally not shown in
+// the source picker; Source 1 is used only when no matching file exists
+// or the browser cannot play the discovered file.
+function normalizeFsPlusTitle(value) {
+    return String(value || '')
+        .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase().replace(/&/g, ' and ')
+        .replace(/[^a-z0-9]+/g, ' ').trim().replace(/\s+/g, ' ');
+}
+
+async function loadFsPlusManifest() {
+    if (!fsPlusManifestPromise) {
+        fsPlusManifestPromise = fetch('data/fsplus.json', { cache: 'no-cache' })
+            .then(response => {
+                if (!response.ok) throw new Error('FS Plus index is not available');
+                return response.json();
+            })
+            .catch(error => {
+                fsPlusManifestPromise = null;
+                throw error;
+            });
+    }
+    return fsPlusManifestPromise;
+}
+
+function scoreFsPlusTitle(candidate, target, targetYear) {
+    const a = normalizeFsPlusTitle(candidate.title);
+    const b = normalizeFsPlusTitle(target);
+    if (!a || !b) return -1;
+    let score = 0;
+    if (a === b) score = 100;
+    else if (a.includes(b) || b.includes(a)) score = Math.min(a.length, b.length) >= 5 ? 84 : 45;
+    else {
+        const aa = new Set(a.split(' '));
+        const bb = new Set(b.split(' '));
+        const overlap = [...aa].filter(token => bb.has(token)).length;
+        const ratio = overlap / Math.max(aa.size, bb.size);
+        if (ratio >= 0.8 && overlap >= 2) score = 75 + ratio * 10;
+    }
+    if (targetYear && candidate.year) {
+        if (Number(candidate.year) === Number(targetYear)) score += 12;
+        else score -= 28;
+    }
+    return score;
+}
+
+async function findFsPlusMatch(item) {
+    const manifest = await loadFsPlusManifest();
+    if (item.media_type === 'movie') {
+        const targetYear = Number((item.release_date || '').slice(0, 4)) || null;
+        const targets = [item.title, item.original_title].filter(Boolean);
+        let best = null, bestScore = -1;
+        for (const file of manifest.movies || []) {
+            const score = Math.max(...targets.map(title => scoreFsPlusTitle(file, title, targetYear)));
+            if (score > bestScore) { best = file; bestScore = score; }
+        }
+        return bestScore >= 84 ? best : null;
+    }
+
+    const targetYear = Number((item.first_air_date || '').slice(0, 4)) || null;
+    const targets = [item.name, item.original_name].filter(Boolean);
+    let best = null, bestScore = -1;
+    for (const file of manifest.episodes || []) {
+        if (Number(file.season) !== Number(item.season) ||
+            Number(file.episode) !== Number(item.episode)) continue;
+        const score = Math.max(...targets.map(title => scoreFsPlusTitle({title:file.show,year:file.year}, title, targetYear)));
+        if (score > bestScore) { best = file; bestScore = score; }
+    }
+    return bestScore >= 84 ? best : null;
+}
+
+function playFsPlusFile(file, fallbackId) {
+    if (!currentItem || !file?.url) return false;
+    const itemAtStart = currentItem;
+    activePlaybackMode = 'fsplus';
+    activeEmbeddedSource = null;
+    openPlaybackLayer();
+    playerWrap.style.display = 'block';
+    playerIframeWrap.innerHTML = '';
+    const video = document.createElement('video');
+    video.className = 'fsplus-native-video';
+    video.controls = true;
+    video.autoplay = true;
+    video.playsInline = true;
+    video.preload = 'metadata';
+    video.style.cssText = 'display:block;width:100%;height:100%;max-height:72vh;background:#000;object-fit:contain;';
+    let fallbackStarted = false;
+    video.addEventListener('error', () => {
+        if (fallbackStarted || currentItem !== itemAtStart) return;
+        fallbackStarted = true;
+        playerIframeWrap.innerHTML = '';
+        notify('This FS Plus file cannot play in your browser. Trying Source 1…', 'warning');
+        if (SOURCES[0] && (itemAtStart.imdb_id || itemAtStart.media_type === 'movie')) {
+            playSource(SOURCES[0], fallbackId || itemAtStart.id, true);
+        } else {
+            notify('No compatible FS Plus file or fallback source was found.', 'error');
+        }
+    }, { once: true });
+    playerIframeWrap.appendChild(video);
+    video.src = file.url;
+    nowPlayingLabel.textContent = itemAtStart.title || itemAtStart.name || 'Now Playing';
+    activeSourceName.textContent = 'FS Plus';
+    if (activeQuality) activeQuality.textContent = '';
+    itemAtStart.lastSource = 'FS Plus';
+    saveContinue(itemAtStart, 'FS Plus');
+    startProgressTracking();
+    video.play().catch(() => {});
+    return true;
+}
+
+async function playDefaultPlayback(tmdbId, autoLoad = true) {
+    if (!currentItem) return;
+    const itemAtStart = currentItem;
+    try {
+        const match = await findFsPlusMatch(itemAtStart);
+        if (currentItem !== itemAtStart) return;
+        if (match && playFsPlusFile(match, tmdbId || itemAtStart.id)) return;
+    } catch (error) {
+        console.warn('FS Plus lookup failed; using Source 1', error);
+    }
+    if (currentItem !== itemAtStart) return;
+    if (SOURCES[0]) playSource(SOURCES[0], tmdbId || itemAtStart.id, autoLoad);
+    else notify('No matching FS Plus file or fallback source is available.', 'error');
+}
+
 
 // ── WATCH PROGRESS TRACKING ──────────────────────────
 // The video itself plays inside a cross-origin third-party iframe, so we
