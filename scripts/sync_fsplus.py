@@ -2,7 +2,7 @@
 """Build a periodically refreshed FS Plus media index for CineHub.
 
 Uses only Python's standard library so it runs on GitHub-hosted runners.
-The crawler only follows directories under the Movies and TV/Shows roots.
+The crawler scans every category under Movies. TV/Shows are intentionally deferred.
 """
 from __future__ import annotations
 
@@ -119,17 +119,14 @@ def main():
     start = time.time()
     root_final, root_links = fetch_directory(BASE)
     roots = []
-    allowed_categories = {
-        "movies": {"english", "hindi"},
-        "shows": {"tv-shows", "indian-web-series"},
-    }
+    # Scan every direct category folder under /Movies/. TV Shows are deferred.
     for href in root_links:
         parent_url = clean_url(root_final, href)
         if not parent_url or not urlsplit(parent_url).path.endswith("/"):
             continue
         parent_path = unquote(urlsplit(parent_url).path).strip("/")
         media_kind = parent_path.split("/", 1)[0].lower() if parent_path else ""
-        if media_kind not in allowed_categories:
+        if media_kind != "movies":
             continue
         _, category_links = fetch_directory(parent_url)
         for category_href in category_links:
@@ -137,9 +134,8 @@ def main():
             if not category_url or not urlsplit(category_url).path.endswith("/"):
                 continue
             category_path = unquote(urlsplit(category_url).path).strip("/")
-            category_name = category_path.rsplit("/", 1)[-1].lower()
-            if category_name in allowed_categories[media_kind]:
-                roots.append((category_url, media_kind))
+            if category_path.lower().startswith("movies/"):
+                roots.append((category_url, "movies"))
     if not roots:
         raise RuntimeError("Could not discover the selected English/Hindi movie and series folders")
 
@@ -157,20 +153,14 @@ def main():
         previous_manifest = {}
     previous_movies = [
         item for item in previous_manifest.get("movies", [])
-        if unquote(urlsplit(item.get("url", "")).path).lower().startswith(
-            ("/movies/english/", "/movies/hindi/")
-        )
+        if unquote(urlsplit(item.get("url", "")).path).lower().startswith("/movies/")
     ]
-    previous_episodes = [
-        item for item in previous_manifest.get("episodes", [])
-        if unquote(urlsplit(item.get("url", "")).path).lower().startswith(
-            ("/shows/tv-shows/", "/shows/indian-web-series/")
-        )
-    ]
+    # Preserve the existing TV index unchanged while movie scanning is prioritized.
+    previous_episodes = previous_manifest.get("episodes", [])
 
     def publish_manifest(status, keep_previous=False):
         movies = unique((previous_movies if keep_previous else []) + movie_files, "url")
-        episodes = unique((previous_episodes if keep_previous else []) + episode_files, "url")
+        episodes = unique(previous_episodes + episode_files, "url")
         manifest = {
             "schemaVersion": 1,
             "updatedAt": datetime.now(timezone.utc).isoformat(),
